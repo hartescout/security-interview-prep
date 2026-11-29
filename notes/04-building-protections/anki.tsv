@@ -1,0 +1,52 @@
+#separator:tab
+#html:true
+#tags column:3
+the EDR sensor components?	the agent (the management plane) running the <code>endpoint-service</code> service; kernel driver (callbacks, minifilter, WFP, ETW incl. Threat-Intelligence); user service as PPL-Antimalware via ELAM; on-host engines.	04_building_protections architecture
+Which on-host engines does the sensor have?	Malware (ML + signatures), ransomware (canaries/behaviour), memory threat (shellcode + YARA), malicious behaviour (on-endpoint EQL), credential hardening.	04_building_protections architecture
+Behaviour rules vs SIEM detection rules?	Endpoint behaviour rules (<code>vendor-behavior-rules/*.toml</code>) prevent on the host. SIEM rules (<code>vendor/detection-rules</code>) alert.	04_building_protections architecture
+Where do prevention decisions happen?	On the host, locally, without waiting for cloud or SIEM.	04_building_protections architecture
+Why is the sensor service PPL-Antimalware?	Tamper resistance and access to ETW-TI.	04_building_protections architecture
+Stable process ID field?	<code>process.entity_id</code> (unlike a reusable PID).	04_building_protections data_model
+Notable Ext fields?	<code>process.Ext.token.integrity_level_name</code>, <code>process.Ext.relative_file_creation_time</code>, <code>process.Ext.effective_parent.*</code>.	04_building_protections data_model
+API event fields?	<code>process.Ext.api.name</code>, <code>process.Ext.api.parameters.*</code>, <code>process.Ext.api.behaviors</code> (tags like cross-process, shellcode, unbacked_rwx, direct_syscall).	04_building_protections data_model
+Call stack fields?	<code>process.thread.Ext.call_stack_summary</code>, <code>call_stack_contains_unbacked</code>, <code>call_stack_final_user_module.*</code>, and <code>call_stack</code> frames.	04_building_protections data_model
+Which event categories exist?	process, file, registry, network, library (image loads), api, intrusion_detection.	04_building_protections data_model
+Why are kernel call stacks powerful?	Hooks can be removed in user mode, but a kernel-captured stack can only be spoofed, and spoofing leaves artifacts.	04_building_protections call_stack_detection
+Final user module isn't ntdll/win32u for an Nt* API?	Direct syscall.	04_building_protections call_stack_detection
+Unbacked frame on VirtualProtect/LoadLibrary/network event?	Shellcode is doing the work.	04_building_protections call_stack_detection
+Frame in a DLL with modified pages?	Module stomping.	04_building_protections call_stack_detection
+Return address not preceded by a call?	ROP or spoofed stack.	04_building_protections call_stack_detection
+<code>kernelbase!LoadLibraryW</code> from unbacked memory loading wininet/winhttp?	Classic shellcode stager.	04_building_protections call_stack_detection
+EQL: <code>:</code> vs <code>==</code>?	<code>:</code> is a case-insensitive match with wildcards; <code>==</code> is exact.	04_building_protections eql
+EQL sequence syntax?	<code>sequence by field with maxspan=1m [event1] [event2]</code>; <code>until</code> for terminators; <code>by</code> per step.	04_building_protections eql
+Office spawning scripts rule?	<code>process where event.type == "start" and process.parent.name : ("winword.exe","excel.exe") and process.name : ("cmd.exe","powershell.exe","wscript.exe","mshta.exe")</code>.	04_building_protections eql
+Rule: exec protection from an unbacked caller?	<code>api where process.Ext.api.name == "VirtualProtect" and process.Ext.api.parameters.protection : "*EXECUTE*" and process.thread.Ext.call_stack_summary : "*Unbacked*"</code>.	04_building_protections eql
+Useful EQL functions?	<code>cidrmatch</code>, <code>startsWith~</code>, <code>endsWith~</code>, <code>length</code>, <code>stringContains</code>, <code>regex~</code>, <code>in~</code>, <code>== null</code>, <code>sample by</code>.	04_building_protections eql
+Why target behaviour, not tooling?	Pyramid of Pain: tool strings and hashes are trivial to change; technique primitives are costly.	04_building_protections rule_quality
+How do you build high-confidence rules?	Layer weak signals (unsigned + recently created + Downloads + Office parent + rare domain).	04_building_protections rule_quality
+Prevention vs detection precision?	Prevention needs near-zero FPs (killing legit processes is costly); SIEM alerts can be noisier.	04_building_protections rule_quality
+Good exclusion engineering?	Use robust attributes (signer subject + path), not attacker-controlled ones like process name alone.	04_building_protections rule_quality
+Evasion analysis question?	For every rule, ask how you'd bypass it and whether a second rule catches the bypass.	04_building_protections rule_quality
+How do you promote a rule?	Ship in diagnostic/alert-only mode, review FPs on telemetry, then promote to prevention.	04_building_protections rule_quality
+Performance guidance for endpoint EQL?	Selective conditions first, bounded sequences (maxspan), limited state.	04_building_protections rule_quality
+Response actions?	Kill process, kill tree, quarantine file, isolate host, rollback.	04_building_protections rule_quality
+When does memory scanning trigger?	Thread start in unbacked memory, suspicious API events, periodic scans, injected-region processes.	04_building_protections memory_and_yara
+What should memory YARA anchor on?	Code that survives rebuilds (decrypt loops, hash routines, sleep-mask stubs, config parsers), not changeable strings.	04_building_protections memory_and_yara
+Why drop <code>uint16(0)==0x5A4D</code> for memory scans?	Injected code may have no MZ header.	04_building_protections memory_and_yara
+Why does the ROR13 rule need to match <code>ror 13</code> and <code>rol 19</code>?	They're equivalent rotations and compilers emit either (clang -O2 emitted <code>rol r12d,0x13</code>).	04_building_protections memory_and_yara
+How does the sensor protect lsass?	ObRegisterCallbacks strips VM_READ/VM_WRITE/DUP_HANDLE except for an allowlist; backed by ETW-TI READVM_REMOTE and call-stack checks.	04_building_protections design_notes
+How does ransomware protection work?	Minifilter watches entropy jumps, header/magic changes, renames, canary files, per-process rates; block then roll back from VSS/cache.	04_building_protections design_notes
+How do you tamper-protect an agent?	PPL service, ObCallbacks, minifilter and registry callbacks on its own files/keys, uninstall tokens, heartbeats.	04_building_protections design_notes
+How do you detect an EDR being silenced?	Heartbeat gaps, WFP filters naming the agent, vulnerable driver loads, callback-array integrity checks, killed/downgraded process, event volume drop.	04_building_protections design_notes
+BYOVD defence summary?	Hash/imphash and blocklist checks on driver loads, HVCI, alert on new kernel service creation by non-installers.	04_building_protections design_notes
+User-mode hooks vs kernel telemetry?	Hooks are rich but tamperable and costly per call; kernel callbacks/ETW-TI are tamper-resistant (short of BYOVD). Prefer kernel and correlate.	04_building_protections trade_offs
+Local vs cloud decisions?	Local: offline, low latency. Cloud: global context. The sensor decides prevention locally.	04_building_protections trade_offs
+Why publish rules openly?	Behaviour-primitive rules stay robust when public; community review and trust; attackers are pushed to costlier techniques.	04_building_protections trade_offs
+Nine steps for "design a protection for X"?	Threat model → primitive → telemetry → logic (EQL) → false positives → evasion → action → validation/rollout → performance.	04_building_protections design_template
+Name seven practice targets.	LSASS dumping, process hollowing, indirect syscalls, BYOVD EDR killer, malicious MSI/ClickOnce, DLL side-loading, sleep obfuscation.	04_building_protections design_template
+What is KQL used for, and its core syntax?	Fielded search for hunting and query rules: <code>field : value</code>, wildcards <code>*</code>/<code>?</code>, <code>and/or/not</code>, ranges, <code>field : *</code> for existence.	04_building_protections es_ql_and_kql
+What is ES|QL and what can it do that KQL can't?	A piped query language (<code>from ... | where | stats | sort</code>) with aggregation and cross-dataset joins (<code>lookup</code>); KQL is single-event search only.	04_building_protections es_ql_and_kql
+Name five ES|QL commands.	<code>| where</code>, <code>| keep/drop</code>, <code>| eval</code>, <code>| stats ... by</code>, <code>| sort</code>/<code>| limit</code>, <code>| dissect</code>, <code>| grok</code>, <code>| mv_expand</code>, <code>| enrich ... with lookup</code>.	04_building_protections es_ql_and_kql
+ES|QL <code>==</code> vs <code>like</code> vs <code>rlike</code>?	<code>==</code> exact, <code>like</code> wildcards, <code>rlike</code> regex.	04_building_protections es_ql_and_kql
+When do you pick threshold vs new_terms vs indicator match?	Threshold: N same-type events in a window. New terms: a value never seen in index history. Indicator match: known IOCs from a threat feed.	04_building_protections es_ql_and_kql
+When is a correlation/ES|QL rule the right tool?	When the signal spans multiple datasets (process + network + registry) and needs a join or aggregation.	04_building_protections es_ql_and_kql

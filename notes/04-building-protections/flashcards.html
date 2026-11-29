@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>04-building-protections</title>
+<style>
+:root{--bg:#f6f7f9;--fg:#1c1f24;--card:#fff;--muted:#6a727d;--line:#d9dde3;--accent:#2f6fed;--good:#1f9d55;--bad:#d64545;--code:#eef0f4}
+@media(prefers-color-scheme:dark){:root{--bg:#14161a;--fg:#e6e8eb;--card:#1e2126;--muted:#98a1ad;--line:#333842;--accent:#6d9bff;--good:#3ec27a;--bad:#ef6b6b;--code:#2a2e35}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+header,main{max-width:820px;margin:0 auto;padding:16px}
+a{color:var(--accent)}
+h1{font-size:1.15rem;margin:0 0 10px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+select,button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer}
+button:hover,select:hover{border-color:var(--accent)}
+button.on{border-color:var(--accent);color:var(--accent)}
+.meta{color:var(--muted);font-size:.9rem;margin:10px 0}
+.prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.prog>div{height:100%;background:var(--good);width:0}
+#card{margin:18px 0;min-height:240px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px;cursor:pointer;display:flex;flex-direction:column;justify-content:center;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.tag{color:var(--muted);font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;margin-bottom:12px}
+.q{font-size:1.25rem;font-weight:600}
+.a{margin-top:18px;padding-top:16px;border-top:1px dashed var(--line);font-size:1.05rem}
+.hint{color:var(--muted);font-size:.9rem}
+code{background:var(--code);padding:1px 5px;border-radius:4px;font:0.92em ui-monospace,Menlo,Consolas,monospace}
+.row{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap}
+.bad{border-color:var(--bad);color:var(--bad)}.good{border-color:var(--good);color:var(--good)}
+.keys{color:var(--muted);font-size:.8rem;margin-top:14px}
+</style></head><body>
+<header>
+<h1>04-building-protections <span style="font-weight:400;font-size:.9rem"><a href="../index.html">all decks</a></span></h1>
+<div class="bar">
+<select id="sec" title="Section"></select>
+<select id="mode" title="Which cards"><option value="all">All cards</option><option value="todo">Not yet known</option></select>
+<button id="shuf" title="Shuffle (s)">Shuffle</button>
+<button id="reset" title="Clear saved progress">Reset progress</button>
+</div>
+<div class="meta"><span id="count"></span> · <span id="known"></span></div>
+<div class="prog"><div id="pb"></div></div>
+</header>
+<main>
+<div id="card" tabindex="0"></div>
+<div class="row">
+<button id="prev">← Prev</button>
+<span><button id="again" class="bad">Again (1)</button> <button id="got" class="good">Got it (2)</button></span>
+<button id="next">Next →</button>
+</div>
+<p class="keys">Keys: Space/Enter flip · ← → navigate · 1 again · 2 got it · S shuffle. Progress is saved in this browser.</p>
+</main>
+<script>
+const DECK = {"id": "04-building-protections", "title": "04-building-protections", "cards": [{"s": "Architecture", "q": "the EDR sensor components?", "qh": "the EDR sensor components?", "ah": "the agent (the management plane) running the <code>endpoint-service<\/code> service; kernel driver (callbacks, minifilter, WFP, ETW incl. Threat-Intelligence); user service as PPL-Antimalware via ELAM; on-host engines."}, {"s": "Architecture", "q": "Which on-host engines does the sensor have?", "qh": "Which on-host engines does the sensor have?", "ah": "Malware (ML + signatures), ransomware (canaries/behaviour), memory threat (shellcode + YARA), malicious behaviour (on-endpoint EQL), credential hardening."}, {"s": "Architecture", "q": "Behaviour rules vs SIEM detection rules?", "qh": "Behaviour rules vs SIEM detection rules?", "ah": "Endpoint behaviour rules (<code>vendor-behavior-rules/*.toml<\/code>) prevent on the host. SIEM rules (<code>vendor/detection-rules<\/code>) alert."}, {"s": "Architecture", "q": "Where do prevention decisions happen?", "qh": "Where do prevention decisions happen?", "ah": "On the host, locally, without waiting for cloud or SIEM."}, {"s": "Architecture", "q": "Why is the sensor service PPL-Antimalware?", "qh": "Why is the sensor service PPL-Antimalware?", "ah": "Tamper resistance and access to ETW-TI."}, {"s": "Data model", "q": "Stable process ID field?", "qh": "Stable process ID field?", "ah": "<code>process.entity_id<\/code> (unlike a reusable PID)."}, {"s": "Data model", "q": "Notable Ext fields?", "qh": "Notable Ext fields?", "ah": "<code>process.Ext.token.integrity_level_name<\/code>, <code>process.Ext.relative_file_creation_time<\/code>, <code>process.Ext.effective_parent.*<\/code>."}, {"s": "Data model", "q": "API event fields?", "qh": "API event fields?", "ah": "<code>process.Ext.api.name<\/code>, <code>process.Ext.api.parameters.*<\/code>, <code>process.Ext.api.behaviors<\/code> (tags like cross-process, shellcode, unbacked_rwx, direct_syscall)."}, {"s": "Data model", "q": "Call stack fields?", "qh": "Call stack fields?", "ah": "<code>process.thread.Ext.call_stack_summary<\/code>, <code>call_stack_contains_unbacked<\/code>, <code>call_stack_final_user_module.*<\/code>, and <code>call_stack<\/code> frames."}, {"s": "Data model", "q": "Which event categories exist?", "qh": "Which event categories exist?", "ah": "process, file, registry, network, library (image loads), api, intrusion_detection."}, {"s": "Call-stack detection", "q": "Why are kernel call stacks powerful?", "qh": "Why are kernel call stacks powerful?", "ah": "Hooks can be removed in user mode, but a kernel-captured stack can only be spoofed, and spoofing leaves artifacts."}, {"s": "Call-stack detection", "q": "Final user module isn't ntdll/win32u for an Nt* API?", "qh": "Final user module isn't ntdll/win32u for an Nt* API?", "ah": "Direct syscall."}, {"s": "Call-stack detection", "q": "Unbacked frame on VirtualProtect/LoadLibrary/network event?", "qh": "Unbacked frame on VirtualProtect/LoadLibrary/network event?", "ah": "Shellcode is doing the work."}, {"s": "Call-stack detection", "q": "Frame in a DLL with modified pages?", "qh": "Frame in a DLL with modified pages?", "ah": "Module stomping."}, {"s": "Call-stack detection", "q": "Return address not preceded by a call?", "qh": "Return address not preceded by a call?", "ah": "ROP or spoofed stack."}, {"s": "Call-stack detection", "q": "`kernelbase!LoadLibraryW` from unbacked memory loading wininet/winhttp?", "qh": "<code>kernelbase!LoadLibraryW<\/code> from unbacked memory loading wininet/winhttp?", "ah": "Classic shellcode stager."}, {"s": "EQL", "q": "EQL: `:` vs `==`?", "qh": "EQL: <code>:<\/code> vs <code>==<\/code>?", "ah": "<code>:<\/code> is a case-insensitive match with wildcards; <code>==<\/code> is exact."}, {"s": "EQL", "q": "EQL sequence syntax?", "qh": "EQL sequence syntax?", "ah": "<code>sequence by field with maxspan=1m [event1] [event2]<\/code>; <code>until<\/code> for terminators; <code>by<\/code> per step."}, {"s": "EQL", "q": "Office spawning scripts rule?", "qh": "Office spawning scripts rule?", "ah": "<code>process where event.type == \"start\" and process.parent.name : (\"winword.exe\",\"excel.exe\") and process.name : (\"cmd.exe\",\"powershell.exe\",\"wscript.exe\",\"mshta.exe\")<\/code>."}, {"s": "EQL", "q": "Rule: exec protection from an unbacked caller?", "qh": "Rule: exec protection from an unbacked caller?", "ah": "<code>api where process.Ext.api.name == \"VirtualProtect\" and process.Ext.api.parameters.protection : \"*EXECUTE*\" and process.thread.Ext.call_stack_summary : \"*Unbacked*\"<\/code>."}, {"s": "EQL", "q": "Useful EQL functions?", "qh": "Useful EQL functions?", "ah": "<code>cidrmatch<\/code>, <code>startsWith~<\/code>, <code>endsWith~<\/code>, <code>length<\/code>, <code>stringContains<\/code>, <code>regex~<\/code>, <code>in~<\/code>, <code>== null<\/code>, <code>sample by<\/code>."}, {"s": "Rule quality", "q": "Why target behaviour, not tooling?", "qh": "Why target behaviour, not tooling?", "ah": "Pyramid of Pain: tool strings and hashes are trivial to change; technique primitives are costly."}, {"s": "Rule quality", "q": "How do you build high-confidence rules?", "qh": "How do you build high-confidence rules?", "ah": "Layer weak signals (unsigned + recently created + Downloads + Office parent + rare domain)."}, {"s": "Rule quality", "q": "Prevention vs detection precision?", "qh": "Prevention vs detection precision?", "ah": "Prevention needs near-zero FPs (killing legit processes is costly); SIEM alerts can be noisier."}, {"s": "Rule quality", "q": "Good exclusion engineering?", "qh": "Good exclusion engineering?", "ah": "Use robust attributes (signer subject + path), not attacker-controlled ones like process name alone."}, {"s": "Rule quality", "q": "Evasion analysis question?", "qh": "Evasion analysis question?", "ah": "For every rule, ask how you'd bypass it and whether a second rule catches the bypass."}, {"s": "Rule quality", "q": "How do you promote a rule?", "qh": "How do you promote a rule?", "ah": "Ship in diagnostic/alert-only mode, review FPs on telemetry, then promote to prevention."}, {"s": "Rule quality", "q": "Performance guidance for endpoint EQL?", "qh": "Performance guidance for endpoint EQL?", "ah": "Selective conditions first, bounded sequences (maxspan), limited state."}, {"s": "Rule quality", "q": "Response actions?", "qh": "Response actions?", "ah": "Kill process, kill tree, quarantine file, isolate host, rollback."}, {"s": "Memory and YARA", "q": "When does memory scanning trigger?", "qh": "When does memory scanning trigger?", "ah": "Thread start in unbacked memory, suspicious API events, periodic scans, injected-region processes."}, {"s": "Memory and YARA", "q": "What should memory YARA anchor on?", "qh": "What should memory YARA anchor on?", "ah": "Code that survives rebuilds (decrypt loops, hash routines, sleep-mask stubs, config parsers), not changeable strings."}, {"s": "Memory and YARA", "q": "Why drop `uint16(0)==0x5A4D` for memory scans?", "qh": "Why drop <code>uint16(0)==0x5A4D<\/code> for memory scans?", "ah": "Injected code may have no MZ header."}, {"s": "Memory and YARA", "q": "Why does the ROR13 rule need to match `ror 13` and `rol 19`?", "qh": "Why does the ROR13 rule need to match <code>ror 13<\/code> and <code>rol 19<\/code>?", "ah": "They're equivalent rotations and compilers emit either (clang -O2 emitted <code>rol r12d,0x13<\/code>)."}, {"s": "Design notes", "q": "How does the sensor protect lsass?", "qh": "How does the sensor protect lsass?", "ah": "ObRegisterCallbacks strips VM_READ/VM_WRITE/DUP_HANDLE except for an allowlist; backed by ETW-TI READVM_REMOTE and call-stack checks."}, {"s": "Design notes", "q": "How does ransomware protection work?", "qh": "How does ransomware protection work?", "ah": "Minifilter watches entropy jumps, header/magic changes, renames, canary files, per-process rates; block then roll back from VSS/cache."}, {"s": "Design notes", "q": "How do you tamper-protect an agent?", "qh": "How do you tamper-protect an agent?", "ah": "PPL service, ObCallbacks, minifilter and registry callbacks on its own files/keys, uninstall tokens, heartbeats."}, {"s": "Design notes", "q": "How do you detect an EDR being silenced?", "qh": "How do you detect an EDR being silenced?", "ah": "Heartbeat gaps, WFP filters naming the agent, vulnerable driver loads, callback-array integrity checks, killed/downgraded process, event volume drop."}, {"s": "Design notes", "q": "BYOVD defence summary?", "qh": "BYOVD defence summary?", "ah": "Hash/imphash and blocklist checks on driver loads, HVCI, alert on new kernel service creation by non-installers."}, {"s": "Trade-offs", "q": "User-mode hooks vs kernel telemetry?", "qh": "User-mode hooks vs kernel telemetry?", "ah": "Hooks are rich but tamperable and costly per call; kernel callbacks/ETW-TI are tamper-resistant (short of BYOVD). Prefer kernel and correlate."}, {"s": "Trade-offs", "q": "Local vs cloud decisions?", "qh": "Local vs cloud decisions?", "ah": "Local: offline, low latency. Cloud: global context. The sensor decides prevention locally."}, {"s": "Trade-offs", "q": "Why publish rules openly?", "qh": "Why publish rules openly?", "ah": "Behaviour-primitive rules stay robust when public; community review and trust; attackers are pushed to costlier techniques."}, {"s": "Design template", "q": "Nine steps for \"design a protection for X\"?", "qh": "Nine steps for \"design a protection for X\"?", "ah": "Threat model → primitive → telemetry → logic (EQL) → false positives → evasion → action → validation/rollout → performance."}, {"s": "Design template", "q": "Name seven practice targets.", "qh": "Name seven practice targets.", "ah": "LSASS dumping, process hollowing, indirect syscalls, BYOVD EDR killer, malicious MSI/ClickOnce, DLL side-loading, sleep obfuscation."}, {"s": "ES|QL and KQL", "q": "What is KQL used for, and its core syntax?", "qh": "What is KQL used for, and its core syntax?", "ah": "Fielded search for hunting and query rules: <code>field : value<\/code>, wildcards <code>*<\/code>/<code>?<\/code>, <code>and/or/not<\/code>, ranges, <code>field : *<\/code> for existence."}, {"s": "ES|QL and KQL", "q": "What is ES|QL and what can it do that KQL can't?", "qh": "What is ES|QL and what can it do that KQL can't?", "ah": "A piped query language (<code>from ... | where | stats | sort<\/code>) with aggregation and cross-dataset joins (<code>lookup<\/code>); KQL is single-event search only."}, {"s": "ES|QL and KQL", "q": "Name five ES|QL commands.", "qh": "Name five ES|QL commands.", "ah": "<code>| where<\/code>, <code>| keep/drop<\/code>, <code>| eval<\/code>, <code>| stats ... by<\/code>, <code>| sort<\/code>/<code>| limit<\/code>, <code>| dissect<\/code>, <code>| grok<\/code>, <code>| mv_expand<\/code>, <code>| enrich ... with lookup<\/code>."}, {"s": "ES|QL and KQL", "q": "ES|QL `==` vs `like` vs `rlike`?", "qh": "ES|QL <code>==<\/code> vs <code>like<\/code> vs <code>rlike<\/code>?", "ah": "<code>==<\/code> exact, <code>like<\/code> wildcards, <code>rlike<\/code> regex."}, {"s": "ES|QL and KQL", "q": "When do you pick threshold vs new_terms vs indicator match?", "qh": "When do you pick threshold vs new_terms vs indicator match?", "ah": "Threshold: N same-type events in a window. New terms: a value never seen in index history. Indicator match: known IOCs from a threat feed."}, {"s": "ES|QL and KQL", "q": "When is a correlation/ES|QL rule the right tool?", "qh": "When is a correlation/ES|QL rule the right tool?", "ah": "When the signal spans multiple datasets (process + network + registry) and needs a join or aggregation."}]};
+const KEY = "fc:" + DECK.id;
+const $ = id => document.getElementById(id);
+let known = new Set();
+try { known = new Set(JSON.parse(localStorage.getItem(KEY) || "[]")); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify([...known])); } catch (e) {} };
+let order = [], pos = 0, flipped = false, shuffled = false;
+
+const secs = [...new Set(DECK.cards.map(c => c.s))];
+$("sec").innerHTML = '<option value="*">All sections (' + DECK.cards.length + ')</option>' +
+  secs.map(s => '<option value="' + s.replace(/"/g, "&quot;") + '">' + s.replace(/</g, "&lt;") + " (" + DECK.cards.filter(c => c.s === s).length + ")</option>").join("");
+
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } }
+
+function rebuild() {
+  const sec = $("sec").value, mode = $("mode").value;
+  order = DECK.cards.map((c, i) => i).filter(i => (sec === "*" || DECK.cards[i].s === sec) && (mode === "all" || !known.has(DECK.cards[i].q)));
+  if (shuffled) shuffle(order);
+  pos = 0; flipped = false; render();
+}
+
+function render() {
+  const total = DECK.cards.length, k = DECK.cards.filter(c => known.has(c.q)).length;
+  $("known").textContent = k + " / " + total + " known";
+  $("pb").style.width = (total ? 100 * k / total : 0) + "%";
+  $("count").textContent = order.length ? "Card " + (pos + 1) + " of " + order.length : "0 cards";
+  const el = $("card");
+  if (!order.length) { el.innerHTML = '<div class="q">Nothing here 🎉</div><div class="hint">No cards match this filter. Change the section or mode.</div>'; return; }
+  const c = DECK.cards[order[pos]];
+  el.innerHTML = '<div class="tag">' + (c.d ? c.d + " · " : "") + c.s.replace(/</g, "&lt;") + (known.has(c.q) ? " · ✓ known" : "") + "</div>" +
+    '<div class="q">' + c.qh + "</div>" +
+    (flipped ? '<div class="a">' + c.ah + "</div>" : '<div class="hint" style="margin-top:18px">Click or press Space to reveal</div>');
+}
+
+const go = d => { if (!order.length) return; pos = (pos + d + order.length) % order.length; flipped = false; render(); };
+const flip = () => { if (order.length) { flipped = !flipped; render(); } };
+function mark(good) {
+  if (!order.length) return;
+  const q = DECK.cards[order[pos]].q;
+  if (good) known.add(q); else known.delete(q);
+  save();
+  if ($("mode").value === "todo" && good) { order.splice(pos, 1); if (pos >= order.length) pos = 0; flipped = false; render(); }
+  else go(1);
+}
+
+$("card").onclick = flip;
+$("prev").onclick = () => go(-1); $("next").onclick = () => go(1);
+$("got").onclick = () => mark(true); $("again").onclick = () => mark(false);
+$("sec").onchange = rebuild; $("mode").onchange = rebuild;
+$("shuf").onclick = () => { shuffled = !shuffled; $("shuf").classList.toggle("on", shuffled); rebuild(); };
+$("reset").onclick = () => { if (confirm("Clear saved progress for this deck?")) { known = new Set(); save(); rebuild(); } };
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "SELECT") return;
+  if (e.key === " " || e.key === "Enter") { e.preventDefault(); flip(); }
+  else if (e.key === "ArrowRight") go(1);
+  else if (e.key === "ArrowLeft") go(-1);
+  else if (e.key === "1") mark(false);
+  else if (e.key === "2") mark(true);
+  else if (e.key.toLowerCase() === "s") $("shuf").click();
+});
+rebuild();
+</script></body></html>

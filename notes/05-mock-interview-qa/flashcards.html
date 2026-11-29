@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>05-mock-interview-qa</title>
+<style>
+:root{--bg:#f6f7f9;--fg:#1c1f24;--card:#fff;--muted:#6a727d;--line:#d9dde3;--accent:#2f6fed;--good:#1f9d55;--bad:#d64545;--code:#eef0f4}
+@media(prefers-color-scheme:dark){:root{--bg:#14161a;--fg:#e6e8eb;--card:#1e2126;--muted:#98a1ad;--line:#333842;--accent:#6d9bff;--good:#3ec27a;--bad:#ef6b6b;--code:#2a2e35}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+header,main{max-width:820px;margin:0 auto;padding:16px}
+a{color:var(--accent)}
+h1{font-size:1.15rem;margin:0 0 10px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+select,button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer}
+button:hover,select:hover{border-color:var(--accent)}
+button.on{border-color:var(--accent);color:var(--accent)}
+.meta{color:var(--muted);font-size:.9rem;margin:10px 0}
+.prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.prog>div{height:100%;background:var(--good);width:0}
+#card{margin:18px 0;min-height:240px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px;cursor:pointer;display:flex;flex-direction:column;justify-content:center;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.tag{color:var(--muted);font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;margin-bottom:12px}
+.q{font-size:1.25rem;font-weight:600}
+.a{margin-top:18px;padding-top:16px;border-top:1px dashed var(--line);font-size:1.05rem}
+.hint{color:var(--muted);font-size:.9rem}
+code{background:var(--code);padding:1px 5px;border-radius:4px;font:0.92em ui-monospace,Menlo,Consolas,monospace}
+.row{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap}
+.bad{border-color:var(--bad);color:var(--bad)}.good{border-color:var(--good);color:var(--good)}
+.keys{color:var(--muted);font-size:.8rem;margin-top:14px}
+</style></head><body>
+<header>
+<h1>05-mock-interview-qa <span style="font-weight:400;font-size:.9rem"><a href="../index.html">all decks</a></span></h1>
+<div class="bar">
+<select id="sec" title="Section"></select>
+<select id="mode" title="Which cards"><option value="all">All cards</option><option value="todo">Not yet known</option></select>
+<button id="shuf" title="Shuffle (s)">Shuffle</button>
+<button id="reset" title="Clear saved progress">Reset progress</button>
+</div>
+<div class="meta"><span id="count"></span> · <span id="known"></span></div>
+<div class="prog"><div id="pb"></div></div>
+</header>
+<main>
+<div id="card" tabindex="0"></div>
+<div class="row">
+<button id="prev">← Prev</button>
+<span><button id="again" class="bad">Again (1)</button> <button id="got" class="good">Got it (2)</button></span>
+<button id="next">Next →</button>
+</div>
+<p class="keys">Keys: Space/Enter flip · ← → navigate · 1 again · 2 got it · S shuffle. Progress is saved in this browser.</p>
+</main>
+<script>
+const DECK = {"id": "05-mock-interview-qa", "title": "05-mock-interview-qa", "cards": [{"s": "Windows internals", "q": "What happens when you double-click an EXE?", "qh": "What happens when you double-click an EXE?", "ah": "ShellExecuteEx → CreateProcessW → NtCreateUserProcess: SEC_IMAGE section, EPROCESS, PEB, initial thread; process-notify fires at thread insert; csrss; LdrInitializeThunk, TLS, DllMain, BaseThreadInitThunk, entry point. Mention where EDR sees each step."}, {"s": "Windows internals", "q": "Process vs thread, and where each lives?", "qh": "Process vs thread, and where each lives?", "ah": "Process: VA space, handle table, token, PEB. Thread: scheduled unit with context, kernel stack, TEB, APC queues. EPROCESS/ETHREAD in kernel pool; PEB/TEB in user space."}, {"s": "Windows internals", "q": "How does an x64 syscall work and why can SSNs be resolved at runtime?", "qh": "How does an x64 syscall work and why can SSNs be resolved at runtime?", "ah": "<code>mov r10,rcx; mov eax,SSN; syscall<\/code>. SSNs follow the sorted order of Zw* export addresses."}, {"s": "Windows internals", "q": "What is PPL and how does an AV become one?", "qh": "What is PPL and how does an AV become one?", "ah": "Type + signer in EPROCESS. AV ships an ELAM driver whose resource lists cert hashes, then starts as protected antimalware light. Gets tamper resistance and ETW-TI."}, {"s": "Windows internals", "q": "Which kernel callbacks does an EDR use?", "qh": "Which kernel callbacks does an EDR use?", "ah": "Process/thread/image notify, ObRegisterCallbacks, CmRegisterCallbackEx, minifilter, WFP, ETW (including ETW-TI)."}, {"s": "Windows internals", "q": "What is ETW-TI and why does it matter?", "qh": "What is ETW-TI and why does it matter?", "ah": "Kernel-emitted memory/thread telemetry only PPL-Antimalware may consume. Unpatchable from user mode; backbone of injection detection."}, {"s": "Windows internals", "q": "What is a VAD and how do you find injected code with it?", "qh": "What is a VAD and how do you find injected code with it?", "ah": "Per-process tree of regions with type/protection/backing. Look for executable private or non-image mapped regions, image regions with private pages, and threads or frames inside them."}, {"s": "Windows internals", "q": "What happens when paged memory is touched at DISPATCH_LEVEL?", "qh": "What happens when paged memory is touched at DISPATCH_LEVEL?", "ah": "Page fault can't be serviced: bugcheck 0xA / 0xD1."}, {"s": "Windows internals", "q": "How does the loader resolve an import? What's a forwarder?", "qh": "How does the loader resolve an import? What's a forwarder?", "ah": "Snaps the IAT via export tables; a forwarder is an export whose RVA lies inside the export directory and names another DLL's function."}, {"s": "Windows internals", "q": "What does VBS/HVCI change for attacks?", "qh": "What does VBS/HVCI change for attacks?", "ah": "VTL1 enforces kernel W^X and protects secrets (Credential Guard). BYOVD can still do data-only attacks (zero callbacks) but can't run unsigned kernel code."}, {"s": "Windows internals", "q": "How does ObRegisterCallbacks protect lsass and how is it bypassed?", "qh": "How does ObRegisterCallbacks protect lsass and how is it bypassed?", "ah": "Strips access bits at handle create/dup. Bypass: reuse an existing high-access handle, a kernel driver, or an allowlisted process; PPL considerations."}, {"s": "Windows internals", "q": "Reserve vs commit; MEM_IMAGE/MAPPED/PRIVATE?", "qh": "Reserve vs commit; MEM_IMAGE/MAPPED/PRIVATE?", "ah": "Reserve = address space only; commit = charged. Image = SEC_IMAGE PE; mapped = data section; private = VirtualAlloc. AllocationProtect ≠ Protect is a loader fingerprint."}, {"s": "Windows internals", "q": "How to detect a patched or unhooked ntdll?", "qh": "How to detect a patched or unhooked ntdll?", "ah": "Image pages are shared copy-on-write; a write makes a private page (<code>QueryWorkingSetEx<\/code> Shared=0). Also on-disk compare and ETW-TI PROTECTVM on ntdll."}, {"s": "Windows internals", "q": "Where can malware persist in HKCU without admin?", "qh": "Where can malware persist in HKCU without admin?", "ah": "Run/RunOnce, COM hijack (HKCR merge), <code>Environment\\UserInitMprLogonScript<\/code>, ms-settings/file-association hijacks, <code>COR_PROFILER<\/code>."}, {"s": "Windows internals", "q": "How can a registry key be hidden from regedit?", "qh": "How can a registry key be hidden from regedit?", "ah": "Embedded NULs via native APIs, volatile keys, deny ACLs. Detect with native enumeration and kernel registry callbacks."}, {"s": "Windows internals", "q": "How do you extract local hashes offline?", "qh": "How do you extract local hashes offline?", "ah": "SAM + SYSTEM hives; boot key from class names of <code>Lsa\\JD/Skew1/GBG/Data<\/code>; SECURITY gives LSA secrets and DCC2."}, {"s": "Windows internals", "q": "Three memory-forensics checks for injected code?", "qh": "Three memory-forensics checks for injected code?", "ah": "malfind (private RX/RWX), ldrmodules (unlinked DLLs), modified image pages / threads starting in unbacked memory."}, {"s": "Reverse engineering", "q": "First 30 minutes with an unknown x64 PE?", "qh": "First 30 minutes with an unknown x64 PE?", "ah": "Hashes/type/packer/entropy → imports/strings/PDB/resources → capability hypothesis → entry to main (skip CRT) → undo obfuscation → ATT&amp;CK/telemetry → detections."}, {"s": "Reverse engineering", "q": "How do you identify and defeat API hashing?", "qh": "How do you identify and defeat API hashing?", "ah": "PEB walk + export parse + per-character loop. Identify algorithm from constants, reimplement, build a lookup over DLL exports, apply by script (HashDB)."}, {"s": "Reverse engineering", "q": "Static defeat of anti-debug?", "qh": "Static defeat of anti-debug?", "ah": "Find checks via imports, PEB offset accesses and rdtsc; patch branches or emulate. ScyllaHide for live debugging."}, {"s": "Reverse engineering", "q": "How do you find the OEP of a packed sample?", "qh": "How do you find the OEP of a packed sample?", "ah": "Tail jump to another section; ESP trick/hardware BPs dynamically; or emulate the stub and dump."}, {"s": "Reverse engineering", "q": "Is a driver exploitable as BYOVD?", "qh": "Is a driver exploitable as BYOVD?", "ah": "DriverEntry → IRP_MJ_DEVICE_CONTROL → IOCTL switch → arbitrary R/W, MSR writes, process kill → device ACL."}, {"s": "Reverse engineering", "q": "What's in .pdata and why does a defender care?", "qh": "What's in .pdata and why does a defender care?", "ah": "RUNTIME_FUNCTION unwind info for stack walks. Unbacked code has none, which is what call-stack telemetry and spoof detection exploit."}, {"s": "Reverse engineering", "q": "How do you write a YARA rule that survives recompilation?", "qh": "How do you write a YARA rule that survives recompilation?", "ah": "Wildcard registers/offsets on algorithm-defining code plus structural conditions; avoid campaign strings; test against goodware."}, {"s": "Tradecraft", "q": "Compare hollowing, stomping, doppelgänging, herpaderping, ghosting.", "qh": "Compare hollowing, stomping, doppelgänging, herpaderping, ghosting.", "ah": "Hollowing fools image path; stomping fools unbacked checks; the other three fool file scans at process-callback time."}, {"s": "Tradecraft", "q": "Why direct/indirect syscalls and how are they caught?", "qh": "Why direct/indirect syscalls and how are they caught?", "ah": "To bypass user-mode hooks. Caught by return address not in ntdll, mismatched stacks, instrumentation callbacks."}, {"s": "Tradecraft", "q": "How does sleep obfuscation work and get caught?", "qh": "How does sleep obfuscation work and get caught?", "ah": "Timer/ROP chain encrypts the image while sleeping. Catch NtContinue chains, VirtualProtect cycles, unbacked sleeping stacks."}, {"s": "Tradecraft", "q": "Dump LSASS on a modern box with the sensor; how is it caught?", "qh": "Dump LSASS on a modern box with the sensor; how is it caught?", "ah": "MiniDump variants/handle dup/direct reads; caught by ObCallbacks, ETW-TI READVM, call stacks. PPL and Credential Guard change the outcome."}, {"s": "Tradecraft", "q": "AMSI bypasses and detection?", "qh": "AMSI bypasses and detection?", "ah": "Patch AmsiScanBuffer, amsiInitFailed, or HWBP+VEH patchless. Detect amsi.dll integrity, VirtualProtect on it, debug-register changes."}, {"s": "Tradecraft", "q": "How does a kernel sensor see through PPID spoofing?", "qh": "How does a kernel sensor see through PPID spoofing?", "ah": "Creating process/thread in the callback differs from the attribute-specified parent."}, {"s": "Tradecraft", "q": "How do BYOVD EDR killers work and how do you defend?", "qh": "How do BYOVD EDR killers work and how do you defend?", "ah": "Vulnerable signed driver kills processes or zeroes callbacks. Defend with blocklist/HVCI, driver-load detection, heartbeats, integrity checks."}, {"s": "Building protections", "q": "Design a protection against shellcode loaders.", "qh": "Design a protection against shellcode loaders.", "ah": "Primitive: allocate/protect executable memory then execute from it. Sensors: ETW-TI, thread-start callbacks, call stacks, memory YARA. Then FP/evasion/rollout per the 9-step template."}, {"s": "Building protections", "q": "Write EQL: Office spawns script host then network within 30s.", "qh": "Write EQL: Office spawns script host then network within 30s.", "ah": "<code>sequence with maxspan=30s [process where event.type==\"start\" and process.parent.name : (\"winword.exe\",\"excel.exe\") and process.name : (\"wscript.exe\",\"cscript.exe\",\"mshta.exe\",\"powershell.exe\")] by process.entity_id [network where event.type==\"start\"] by process.entity_id<\/code>"}, {"s": "Building protections", "q": "New prevention rule kills a popular game's anti-cheat?", "qh": "New prevention rule kills a popular game's anti-cheat?", "ah": "Revert to diagnostic, find the matching condition, exclude on robust attributes (signer+path+behaviour), tighten on the malicious invariant, add to the FP corpus."}, {"s": "Building protections", "q": "How do you test and measure a rule?", "qh": "How do you test and measure a rule?", "ah": "TPs across technique variants, FP rate on large benign telemetry, robustness to mutations, performance cost, time-to-detect."}, {"s": "Building protections", "q": "How do you detect an EDR being silenced?", "qh": "How do you detect an EDR being silenced?", "ah": "Heartbeat gaps, WFP filters, vulnerable driver loads, callback-array integrity, killed/downgraded agent, volume drop."}, {"s": "Building protections", "q": "Why publish rules openly?", "qh": "Why publish rules openly?", "ah": "Behaviour primitives stay robust; community trust and review; pushes attackers toward costlier, noisier techniques."}, {"s": "Questions to ask them", "q": "Good questions to ask the interviewers?", "qh": "Good questions to ask the interviewers?", "ah": "Research→protections handoff; the sensor's biggest blind spot; diagnostic→prevention promotion criteria; split of driver/sensor, rule writing and research publishing work."}]};
+const KEY = "fc:" + DECK.id;
+const $ = id => document.getElementById(id);
+let known = new Set();
+try { known = new Set(JSON.parse(localStorage.getItem(KEY) || "[]")); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify([...known])); } catch (e) {} };
+let order = [], pos = 0, flipped = false, shuffled = false;
+
+const secs = [...new Set(DECK.cards.map(c => c.s))];
+$("sec").innerHTML = '<option value="*">All sections (' + DECK.cards.length + ')</option>' +
+  secs.map(s => '<option value="' + s.replace(/"/g, "&quot;") + '">' + s.replace(/</g, "&lt;") + " (" + DECK.cards.filter(c => c.s === s).length + ")</option>").join("");
+
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } }
+
+function rebuild() {
+  const sec = $("sec").value, mode = $("mode").value;
+  order = DECK.cards.map((c, i) => i).filter(i => (sec === "*" || DECK.cards[i].s === sec) && (mode === "all" || !known.has(DECK.cards[i].q)));
+  if (shuffled) shuffle(order);
+  pos = 0; flipped = false; render();
+}
+
+function render() {
+  const total = DECK.cards.length, k = DECK.cards.filter(c => known.has(c.q)).length;
+  $("known").textContent = k + " / " + total + " known";
+  $("pb").style.width = (total ? 100 * k / total : 0) + "%";
+  $("count").textContent = order.length ? "Card " + (pos + 1) + " of " + order.length : "0 cards";
+  const el = $("card");
+  if (!order.length) { el.innerHTML = '<div class="q">Nothing here 🎉</div><div class="hint">No cards match this filter. Change the section or mode.</div>'; return; }
+  const c = DECK.cards[order[pos]];
+  el.innerHTML = '<div class="tag">' + (c.d ? c.d + " · " : "") + c.s.replace(/</g, "&lt;") + (known.has(c.q) ? " · ✓ known" : "") + "</div>" +
+    '<div class="q">' + c.qh + "</div>" +
+    (flipped ? '<div class="a">' + c.ah + "</div>" : '<div class="hint" style="margin-top:18px">Click or press Space to reveal</div>');
+}
+
+const go = d => { if (!order.length) return; pos = (pos + d + order.length) % order.length; flipped = false; render(); };
+const flip = () => { if (order.length) { flipped = !flipped; render(); } };
+function mark(good) {
+  if (!order.length) return;
+  const q = DECK.cards[order[pos]].q;
+  if (good) known.add(q); else known.delete(q);
+  save();
+  if ($("mode").value === "todo" && good) { order.splice(pos, 1); if (pos >= order.length) pos = 0; flipped = false; render(); }
+  else go(1);
+}
+
+$("card").onclick = flip;
+$("prev").onclick = () => go(-1); $("next").onclick = () => go(1);
+$("got").onclick = () => mark(true); $("again").onclick = () => mark(false);
+$("sec").onchange = rebuild; $("mode").onchange = rebuild;
+$("shuf").onclick = () => { shuffled = !shuffled; $("shuf").classList.toggle("on", shuffled); rebuild(); };
+$("reset").onclick = () => { if (confirm("Clear saved progress for this deck?")) { known = new Set(); save(); rebuild(); } };
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "SELECT") return;
+  if (e.key === " " || e.key === "Enter") { e.preventDefault(); flip(); }
+  else if (e.key === "ArrowRight") go(1);
+  else if (e.key === "ArrowLeft") go(-1);
+  else if (e.key === "1") mark(false);
+  else if (e.key === "2") mark(true);
+  else if (e.key.toLowerCase() === "s") $("shuf").click();
+});
+rebuild();
+</script></body></html>

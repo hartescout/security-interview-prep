@@ -1,0 +1,38 @@
+#separator:tab
+#html:true
+#tags column:3
+x64 Windows argument registers?	<code>rcx, rdx, r8, r9</code>, then the stack. Floats in <code>xmm0–3</code>. Return in <code>rax</code>.	02_reverse_engineering calling_conventions
+What is shadow space?	The caller reserves 32 bytes; the 5th argument is at <code>[rsp+0x28]</code> at the call site.	02_reverse_engineering calling_conventions
+Volatile vs non-volatile x64 registers?	Volatile: <code>rax rcx rdx r8–r11 xmm0–5</code>. Non-volatile: <code>rbx rbp rdi rsi rsp r12–r15 xmm6–15</code>.	02_reverse_engineering calling_conventions
+x86 conventions?	cdecl: caller cleans; stdcall: callee cleans (<code>ret N</code>); fastcall: <code>ecx, edx</code>; thiscall: <code>this</code> in <code>ecx</code>.	02_reverse_engineering calling_conventions
+Decompiler shows wrong argument count. First fix?	The function signature or calling convention.	02_reverse_engineering calling_conventions
+Switch statement in assembly?	<code>cmp reg,N; ja default; jmp [table + reg*4]</code> (jump table).	02_reverse_engineering recognising_constructs
+Virtual call pattern?	<code>mov rax,[rcx]; call [rax+0x18]</code>: vtable slot 3 of the object in <code>rcx</code>.	02_reverse_engineering recognising_constructs
+Stack strings?	Runs of <code>mov byte/dword [rbp-X], imm</code>, often followed by a decrypt loop.	02_reverse_engineering recognising_constructs
+Compiler division by constant?	<code>imul</code>/<code>shr</code> with magic constants such as <code>0xCCCCCCCD</code>.	02_reverse_engineering recognising_constructs
+Manual PE parsing tells?	<code>0x5A4D</code>, <code>0x4550</code>, <code>+0x3C</code>, <code>+0x88</code> (x64 export dir in the optional header).	02_reverse_engineering recognising_constructs
+PEB walk in assembly?	<code>gs:[0x60]</code> → <code>+0x18</code> → <code>+0x10/0x20</code> (module list).	02_reverse_engineering recognising_constructs
+ROR13 hashing?	<code>ror edi,0xD; add edi,eax</code> in a byte loop (or <code>rol 0x13</code>; compilers emit either). VirtualAlloc = <code>0x91AFCA54</code>.	02_reverse_engineering recognising_constructs
+DJB2 / FNV-1a / CRC32 constants?	DJB2: init <code>0x1505</code>, ×33. FNV-1a: <code>0x811C9DC5</code>, prime <code>0x01000193</code>. CRC32: <code>0xEDB88320</code>.	02_reverse_engineering recognising_constructs
+RC4 structure?	256-iteration identity fill, 256-iteration KSA with swaps, then the PRGA loop XORing the keystream.	02_reverse_engineering recognising_constructs
+ChaCha/Salsa and AES markers?	<code>0x61707865</code> ("expa") for ChaCha/Salsa; S-box <code>63 7C 77 7B</code> for AES.	02_reverse_engineering recognising_constructs
+How do you defeat API hashing?	Find the hash routine, reimplement it, hash all exports of common DLLs, label call sites with a script (HashDB).	02_reverse_engineering obfuscation
+How do you defeat string encryption?	Find the decrypt function (many xrefs), emulate or reimplement it, annotate results.	02_reverse_engineering obfuscation
+What is control-flow flattening?	A dispatcher loop with a state variable and big switch (OLLVM). Trace state transitions or use symbolic execution (Miasm, angr).	02_reverse_engineering obfuscation
+What are opaque predicates?	Conditions always true or always false, e.g. <code>x*(x+1) % 2 == 0</code>.	02_reverse_engineering obfuscation
+How do you find the OEP of a packed binary?	Look for the tail jump to another section; dynamically use ESP-trick/hardware breakpoints; statically emulate the stub and dump.	02_reverse_engineering obfuscation
+Debugger checks using the PEB?	<code>BeingDebugged</code> (+0x2) and <code>NtGlobalFlag &amp; 0x70</code>.	02_reverse_engineering anti_analysis
+NtQueryInformationProcess debug classes?	ProcessDebugPort 7, ProcessDebugObjectHandle 0x1E, ProcessDebugFlags 0x1F.	02_reverse_engineering anti_analysis
+ThreadHideFromDebugger?	<code>NtSetInformationThread</code> class <code>0x11</code>.	02_reverse_engineering anti_analysis
+Other anti-debug tricks?	Heap Flags/ForceFlags, <code>int 2Dh</code>/<code>int 3</code> with SEH, Dr0–Dr3 via GetThreadContext, rdtsc/GetTickCount timing, TLS callbacks, parent process check.	02_reverse_engineering anti_analysis
+Anti-VM cpuid checks?	Leaf 1 ECX bit 31 (hypervisor present); leaf <code>0x40000000</code> vendor string ("VMwareVMware", "Microsoft Hv").	02_reverse_engineering anti_analysis
+Exception-based tricks to recognise?	SEH/VEH used as control flow (int 3 / int 2Dh + handler), and VEH + hardware breakpoint for patchless AMSI bypass / anti-debug. VEH runs before SEH and is process-global.	02_reverse_engineering anti_analysis
+Ghidra shortcuts: rename, retype, edit signature?	<code>L</code>, <code>Ctrl-L</code>, <code>F</code>.	02_reverse_engineering ghidra_workflow
+How to name hash constants and magic numbers?	Right-click → Set Equate.	02_reverse_engineering ghidra_workflow
+Which analyzer options help Windows binaries?	WindowsPE x86 Propagate External Parameters and Decompiler Parameter ID.	02_reverse_engineering ghidra_workflow
+How to do dynamic work with no Windows debugger?	Ghidra's Emulator (or <code>EmulatorHelper</code> in scripts); Unicorn/Qiling for larger jobs.	02_reverse_engineering ghidra_workflow
+First triage steps in Ghidra?	Defined Strings, Imports, Memory Map permissions, entry point, <code>.pdata</code> and TLS.	02_reverse_engineering ghidra_workflow
+Interview walkthrough of a sample?	Triage → capability hypothesis from imports/strings → entry to main logic (skip CRT) → undo obfuscation → map to ATT&amp;CK/telemetry → produce YARA + behavioural detections.	02_reverse_engineering ghidra_workflow
+.NET tooling?	dnSpyEx / ILSpy (<code>ilspycmd</code>); de4dot for ConfuserEx.	02_reverse_engineering net_and_scripts
+How is in-memory .NET loading visible?	DotNETRuntime ETW and AMSI scanning of the assembly buffer (.NET 4.8+).	02_reverse_engineering net_and_scripts
+PowerShell visibility?	Script block logging (event 4104) and AMSI.	02_reverse_engineering net_and_scripts

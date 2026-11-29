@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sheet A: Answers</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1d1d1f;--mut:#5b5b63;--card:#fff;--line:#e3e0d8;--acc:#b4451b;--acc2:#1f5f8b;--hl:#fff1c2;--code:#f2efe8}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15161a;--fg:#e9e7e2;--mut:#a3a1a8;--card:#1d1f24;--line:#30333a;--acc:#ff8a5c;--acc2:#7cc0f0;--hl:#4a3f12;--code:#272a31}}
+:root[data-theme="dark"]{--bg:#15161a;--fg:#e9e7e2;--mut:#a3a1a8;--card:#1d1f24;--line:#30333a;--acc:#ff8a5c;--acc2:#7cc0f0;--hl:#4a3f12;--code:#272a31}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:13.5px/1.38 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+header{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;padding:10px 16px 6px;border-bottom:2px solid var(--acc)}
+header h1{font-size:18px;margin:0}
+header .f{color:var(--mut);font-size:13px}
+header .f b{color:var(--acc)}
+main{column-width:400px;column-gap:14px;padding:10px 16px 16px}
+section{break-inside:avoid;background:var(--card);border:1px solid var(--line);border-radius:7px;padding:8px 10px;margin:0 0 12px}
+h2{font-size:14px;margin:0 0 5px;color:var(--acc2);display:flex;gap:6px}
+h2 .n{color:var(--acc);font-variant-numeric:tabular-nums}
+p{margin:3px 0}
+ul,ol{margin:3px 0;padding-left:17px}
+li{margin:1px 0}
+code{font:12px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code);padding:0 3px;border-radius:3px}
+.land{border-left:3px solid var(--acc);padding:3px 7px;margin-top:5px;background:var(--hl);border-radius:0 4px 4px 0}
+.land::before{content:"Land it: ";font-weight:700}
+table{border-collapse:collapse;width:100%;font-size:12.5px;margin:3px 0}
+td,th{border-top:1px solid var(--line);padding:2px 4px;vertical-align:top;text-align:left}
+th{color:var(--mut);font-weight:600}
+.big{font-size:14.5px}
+.mut{color:var(--mut)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Sheet A: what to say</h1>
+  <span class="f"><b>Formula:</b> mechanism → what Windows does → what the sensor sees → how I detect → how attacker bypasses → what catches the bypass</span>
+</header>
+<main>
+
+<section>
+  <h2>When you blank</h2>
+  <ul class="big">
+    <li>"Let me reason it through from what the attacker has to do."</li>
+    <li>"I don't recall the exact API, but the kernel has to see X here, so I'd expect a callback or ETW event."</li>
+    <li>"I'd verify that in WinDbg with … / in Ghidra by …"</li>
+    <li>"Can I draw this?"   ·   "Just to check: you're asking whether …"</li>
+  </ul>
+  <p class="mut">Through-line: every user-mode signal can be spoofed, but <b>spoofing leaves its own artifact</b>. Kernel sources (callbacks, ETW-TI) beat user mode. "Unbacked" = executable memory with no file behind it (FPs: JIT, .NET, browsers, Java).</p>
+</section>
+
+<section>
+  <h2><span class="n">1</span> Double-click an EXE</h2>
+  <p><code>CreateProcessW</code> → <code>CreateProcessInternalW</code> → <code>NtCreateUserProcess</code>. Kernel builds <b>SEC_IMAGE section</b> → <b>EPROCESS</b> → maps exe + ntdll → <b>PEB</b> → initial thread (suspended). <b>Process-notify callback fires on thread insert</b>, not at file open. Then <code>LdrInitializeThunk</code> (imports, TLS callbacks, DllMain under loader lock) → <code>BaseThreadInitThunk</code> → entry point.</p>
+  <div class="land">That gap is what doppelgänging, herpaderping, ghosting exploit; inspect what was mapped, not what's on disk.</div>
+</section>
+
+<section>
+  <h2><span class="n">2</span> Remote injection: what the sensor sees</h2>
+  <table>
+    <tr><td><code>OpenProcess</code> VM_WRITE 0x20, VM_OP 0x8, CREATE_THREAD 0x2</td><td><b>Handle callback</b> (<code>ObRegisterCallbacks</code>)</td></tr>
+    <tr><td><code>VirtualAllocEx</code> → <code>WriteProcessMemory</code> → <code>VirtualProtectEx</code></td><td><b>ETW-TI</b> ALLOCVM / WRITEVM / PROTECTVM _REMOTE</td></tr>
+    <tr><td><code>CreateRemoteThread</code></td><td><b>Thread callback</b>: creator ≠ owner, start <b>unbacked</b></td></tr>
+  </table>
+  <div class="land">Memory ops have no callback, only ETW-TI. No new thread? ETW-TI still shows QUEUEUSERAPC_REMOTE, SETTHREADCONTEXT_REMOTE, MAPVIEW_REMOTE.</div>
+</section>
+
+<section>
+  <h2><span class="n">3</span> ETW-TI</h2>
+  <p>Emitted <b>inside the kernel</b> from Nt* memory / mapping / APC / thread-context paths. Consumer must be <b>PPL-Antimalware</b> (via <b>ELAM</b> driver). Can't be patched from user mode (unlike <code>EtwEventWrite</code>). Blinding needs a kernel write (BYOVD clears provider enable info).</p>
+  <div class="land">It's the backbone of injection detection, because memory has no callback.</div>
+</section>
+
+<section>
+  <h2><span class="n">4</span> Direct vs indirect syscalls</h2>
+  <p>Stub <code>mov r10,rcx; mov eax,SSN; syscall; ret</code>. <b>Direct</b>: <code>syscall</code> in malware, return addr not in ntdll/win32u (trap frame, instrumentation callback). <b>Indirect</b>: <code>jmp</code> to ntdll's syscall, top frame clean, but <b>frame above is unbacked</b>, kernelbase frame missing, or <b>SSN ≠ stub</b> on stack. SSNs recovered via Hell's/Halo's Gate (sorted Zw* exports).</p>
+  <div class="land">Indirect fools the top frame, not the whole stack. That's why detection moved to full call stacks.</div>
+</section>
+
+<section>
+  <h2><span class="n">5</span> Call stacks and spoofing</h2>
+  <p>ETW attaches a kernel-captured stack to events. Each return address: <b>image-backed</b> (which module, signed, pages modified?) or <b>unbacked</b>. x64 unwinding needs <code>.pdata</code>; shellcode has none. Kernel stack <b>can't be erased, only spoofed</b>.</p>
+  <p>Spoofing: <code>jmp [rbx]</code> gadget, synthetic frames (SilentMoonwalk, ThreadStackSpoofer). Counters: return addr <b>not preceded by a call</b>, unwind inconsistencies vs .pdata, <b>CET shadow stacks</b>.</p>
+</section>
+
+<section>
+  <h2><span class="n">6</span> Process-image tricks: what each fools</h2>
+  <table>
+    <tr><th>Technique</th><th>Fools</th><th>Caught by</th></tr>
+    <tr><td><b>Hollowing</b>: suspended → unmap/replace → SetThreadContext → resume</td><td>image path</td><td>image ≠ file; ETW-TI write + set-context into suspended child</td></tr>
+    <tr><td><b>Module stomping</b>: overwrite loaded DLL .text</td><td>"unbacked" check</td><td><b>modified image pages</b> (CoW, Shared=0); memory ≠ disk</td></tr>
+    <tr><td><b>Doppelgänging</b> (TxF rollback) / <b>Herpaderping</b> (overwrite after map) / <b>Ghosting</b> (delete-pending)</td><td>file scan at callback time</td><td>transacted / changed / deleted FILE_OBJECT behind image section; <code>NtCreateProcessEx</code> from a section</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2><span class="n">7</span> Unknown x64 PE: first 30 min</h2>
+  <ol>
+    <li><b>Triage</b>: hashes, compiler, entropy (&gt;7 packed), signature, imports, strings, PDB path, resources.</li>
+    <li><b>Hypothesis</b> from imports/strings: inject? persist? C2? crypto?</li>
+    <li><b>Skip CRT</b> to real main.</li>
+    <li><b>De-obfuscate</b>: API hashing (<code>gs:[0x60]</code> → +0x18 Ldr → module walk → exports <code>+0x3C</code> → <code>+0x88</code> → <code>ror 0xD</code> loop); string decryptor = function with many xrefs; packer tail-jump to OEP.</li>
+    <li>Map to <b>ATT&amp;CK</b> and <b>telemetry</b>.</li>
+    <li>Detect: <b>YARA</b> on stable code w/ wildcards + <b>behaviour rule</b>.</li>
+  </ol>
+</section>
+
+<section>
+  <h2><span class="n">8</span> Reversing a driver for BYOVD</h2>
+  <p><code>DriverEntry</code> → <code>MajorFunction[IRP_MJ_DEVICE_CONTROL]</code> → switch on IOCTLs. Look for: <b>physical memory</b> (<code>MmMapIoSpace</code>, <code>\Device\PhysicalMemory</code>), <b>arbitrary R/W</b> (memcpy to caller address), <b>MSR writes</b> (<code>__writemsr</code>), <b>process kill</b> (<code>ZwOpenProcess</code> + <code>ZwTerminateProcess</code> on caller PID). Check <code>METHOD_NEITHER</code> (raw user ptrs) and device ACL (<code>IoCreateDeviceSecure</code>, <code>FILE_DEVICE_SECURE_OPEN</code>).</p>
+  <div class="land">Under HVCI it can't run unsigned kernel code, but data-only attacks remain: zero callback arrays, clear lsass Protection, swap tokens, flip PreviousMode.</div>
+</section>
+
+<section>
+  <h2>Interviewer 1 (builds the sensor Windows features): "how would you build it?"</h2>
+  <ul>
+    <li><b>Source for X:</b> process/thread/image/handle/registry/file → matching <b>kernel callback</b>; memory/APC/context → <b>ETW-TI</b>; network per process → <b>WFP</b>.</li>
+    <li><b>Cost:</b> callbacks run <b>inline</b> on the acting thread. Filter early, <b>cache</b> (signature per file ID + change marker), offload hashing/scanning to workers, capture stacks only on events that need them.</li>
+    <li><b>Blinding:</b> user mode = unhook, syscalls, AMSI/ETW patch. Kernel (BYOVD) = zero callbacks, disable ETW-TI, kill process. Counter: kernel sources, PPL, self-integrity, <b>telemetry going quiet</b>.</li>
+    <li><b>PPID spoofing:</b> callback runs in creator's context; <code>PsGetCurrentProcessId()</code> / <code>CreatingThreadId</code> = real creator. Creator ≠ parent. FPs: consent.exe/AppInfo, WerFault, RuntimeBroker.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Interviewer 2 (kernel, drivers, debuggers, GEF)</h2>
+  <ul>
+    <li><b>Soft BP:</b> write <code>0xCC</code>; on hit restore byte, RIP−1, single-step (TF), re-arm. Why anti-debug checksums code.</li>
+    <li><b>HW BP:</b> DR0–3 addresses, <b>DR7</b> enable/cond/size, <b>DR6</b> status. Per thread, no code change. Basis of <b>patchless AMSI</b> (DR0 + VEH). Detect SetThreadContext writing DRs.</li>
+    <li><b>Debugging:</b> <code>DebugActiveProcess</code> → debug object; <code>WaitForDebugEvent</code>/<code>ContinueDebugEvent</code> loop. <code>ProcessDebugPort</code> (7) reveals it.</li>
+    <li><b>IRQL:</b> DISPATCH_LEVEL = no scheduler, no waits, no page faults → bugcheck <b>0xA / 0xD1</b>.</li>
+    <li><b>PreviousMode:</b> kernel probes pointers only for UserMode; flip to KernelMode → <code>NtWriteVirtualMemory</code> writes kernel.</li>
+    <li><b>Callbacks in WinDbg:</b> <code>dps nt!PspCreateProcessNotifyRoutine L40</code>; mask low 4 bits (EX_FAST_REF), fn ptr at +0x8.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Tradecraft quick answers</h2>
+  <ul>
+    <li><b>lsass dump:</b> first say PPL + Credential Guard often on by default. MiniDumpWriteDump / comsvcs MiniDump / handle dup. Caught: handle callback (VM_READ 0x10 to lsass), stack via dbghelp/dbgcore, ETW-TI READVM_REMOTE, dump file. Past PPL needs a driver → watch driver loads.</li>
+    <li><b>AMSI:</b> patch <code>AmsiScanBuffer</code> → modified pages, VirtualProtect on amsi.dll. Patchless HW BP + VEH → DR writes, VEH registration. "Patching is itself a signal."</li>
+    <li><b>Sleep obfuscation</b> (Ekko/Foliage): timers + ROP flip RW, RC4 via <code>SystemFunction032</code>. Detect behaviour: NtContinue chains, VirtualProtect cycles, sleeping threads w/ unbacked returns.</li>
+    <li><b>Early Bird:</b> suspended → write → APC to initial thread → resume; runs in LdrInitializeThunk before entry. ETW-TI QUEUEUSERAPC_REMOTE to unbacked, target created suspended.</li>
+    <li><b>Unhooking:</b> fresh ntdll from disk / KnownDlls / suspended proc. Caught: VirtualProtect on ntdll .text, ntdll mapped by non-loader, modified pages.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Show you're current (pick 1–2)</h2>
+  <ul>
+    <li>HVCI + vulnerable driver blocklist default on Win11: BYOVD harder, data-only attacks still work, so integrity-check callback arrays and watch for telemetry gaps.</li>
+    <li>Post July-2024 CrowdStrike outage, Microsoft pushing vendors out of the kernel; changes sensor design.</li>
+    <li>Call stacks are the front line: attackers spoof, CET shadow stacks break return-address spoofing.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Ask them (pick 2)</h2>
+  <ul>
+    <li><b>Interviewer 1:</b> How do you set the performance budget for a new sensor feature or enrichment?</li>
+    <li><b>Interviewer 2:</b> How does a research finding become a sensor feature or rule?</li>
+    <li>What's the hardest technique class for the sensor right now?</li>
+    <li>Split of sensor work vs rule writing vs research publishing?</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

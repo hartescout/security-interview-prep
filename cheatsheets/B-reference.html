@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sheet B: Reference</title>
+<style>
+:root{--bg:#f7f9fb;--fg:#1d1d1f;--mut:#5b5b63;--card:#fff;--line:#dfe4ea;--acc:#1f5f8b;--acc2:#b4451b;--hl:#e6f1fa;--code:#eef1f5}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#13161b;--fg:#e9e7e2;--mut:#a3a1a8;--card:#1b1f26;--line:#2e343d;--acc:#7cc0f0;--acc2:#ff8a5c;--hl:#18324a;--code:#262b33}}
+:root[data-theme="dark"]{--bg:#13161b;--fg:#e9e7e2;--mut:#a3a1a8;--card:#1b1f26;--line:#2e343d;--acc:#7cc0f0;--acc2:#ff8a5c;--hl:#18324a;--code:#262b33}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:13.5px/1.38 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+header{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;padding:10px 16px 6px;border-bottom:2px solid var(--acc)}
+header h1{font-size:18px;margin:0}
+header .f{color:var(--mut);font-size:13px}
+main{column-width:400px;column-gap:14px;padding:10px 16px 16px}
+section{break-inside:avoid;background:var(--card);border:1px solid var(--line);border-radius:7px;padding:8px 10px;margin:0 0 12px}
+h2{font-size:14px;margin:0 0 5px;color:var(--acc)}
+p{margin:3px 0}
+ul,ol{margin:3px 0;padding-left:17px}
+li{margin:1px 0}
+code{font:12px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code);padding:0 3px;border-radius:3px}
+table{border-collapse:collapse;width:100%;font-size:12.5px;margin:3px 0}
+td,th{border-top:1px solid var(--line);padding:2px 4px;vertical-align:top;text-align:left}
+th{color:var(--mut);font-weight:600}
+td:first-child{white-space:nowrap}
+.wrap td:first-child{white-space:normal}
+.mut{color:var(--mut)}
+.chain{background:var(--hl);border-radius:5px;padding:4px 7px;font-weight:600;margin:4px 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>Sheet B: look it up</h1>
+  <span class="f">Numbers, structures, sensor sources, arms race. Glance, don't read aloud.</span>
+</header>
+<main>
+
+<section>
+  <h2>Numbers cold</h2>
+  <table>
+    <tr><td>PEB / TEB x64</td><td><code>gs:[0x60]</code> / <code>gs:[0x30]</code> <span class="mut">(x86 fs:[0x30] / fs:[0x18])</span></td></tr>
+    <tr><td>PEB +</td><td><code>0x2</code> BeingDebugged · <code>0x10</code> ImageBase · <code>0x18</code> Ldr · <code>0x20</code> ProcessParameters · <code>0x30</code> ProcessHeap · <code>0x68</code> ApiSetMap · <code>0xBC</code> NtGlobalFlag (<code>&amp;0x70</code> = debugger)</td></tr>
+    <tr><td>Ldr +</td><td><code>0x10</code> InLoadOrder · <code>0x20</code> InMemoryOrder · <code>0x30</code> InInitOrder</td></tr>
+    <tr><td>PE</td><td><code>e_lfanew</code> @ <code>0x3C</code>; export dir NT+<code>0x88</code>; import NT+<code>0x90</code></td></tr>
+    <tr><td>Data dirs</td><td>0 export · 1 import · 2 rsrc · 3 .pdata · 5 reloc · 6 debug · 9 TLS · 12 IAT · 13 delay</td></tr>
+    <tr><td>KUSER_SHARED_DATA</td><td><code>0x7FFE0000</code></td></tr>
+    <tr><td>Process rights</td><td>TERMINATE <code>0x1</code> · CREATE_THREAD <code>0x2</code> · VM_OP <code>0x8</code> · VM_READ <code>0x10</code> · VM_WRITE <code>0x20</code> · DUP_HANDLE <code>0x40</code> · QUERY_LIMITED <code>0x1000</code> · ALL <code>0x1FFFFF</code></td></tr>
+    <tr><td>Mem type</td><td>IMAGE <code>0x1000000</code> · MAPPED <code>0x40000</code> · PRIVATE <code>0x20000</code></td></tr>
+    <tr><td>Mem protect</td><td>RO <code>0x02</code> · RW <code>0x04</code> · X <code>0x10</code> · RX <code>0x20</code> · RWX <code>0x40</code> · GUARD <code>0x100</code></td></tr>
+    <tr><td>Pages</td><td>4 KB page · 64 KB allocation granularity · 2 MB large page</td></tr>
+    <tr><td>Anti-debug NtQIP</td><td>DebugPort <code>7</code> · DebugObjectHandle <code>0x1E</code> · DebugFlags <code>0x1F</code> · ThreadHideFromDebugger <code>0x11</code></td></tr>
+    <tr><td>Hash consts</td><td>ROR13 <code>ror 0xD</code> · DJB2 <code>5381</code>/<code>0x1505</code> · FNV-1a <code>0x811C9DC5</code>, prime <code>0x01000193</code> · CRC32 <code>0xEDB88320</code></td></tr>
+    <tr><td>Crypto tells</td><td>RC4: 256-byte S-box init loop 0..255 · AES: S-box <code>0x63 0x7C 0x77 0x7B</code> · TEA <code>0x9E3779B9</code></td></tr>
+    <tr><td>Bugchecks</td><td><code>0xA</code>/<code>0xD1</code> IRQL · <code>0x109</code> PatchGuard · <code>0x3B</code> sys service exception</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>Sensor sources: what sees what</h2>
+  <table class="wrap">
+    <tr><th>Source</th><th>Gives / can do</th></tr>
+    <tr><td><code>PsSetCreateProcessNotifyRoutineEx</code></td><td>process start/exit, <b>real creator</b>, cmdline, FILE_OBJECT; <b>can block</b></td></tr>
+    <tr><td><code>PsSetCreateThreadNotifyRoutine</code></td><td>thread create; remote = creator ≠ owner</td></tr>
+    <tr><td><code>PsSetLoadImageNotifyRoutine</code></td><td>image map, <b>before DLL code runs</b></td></tr>
+    <tr><td><code>ObRegisterCallbacks</code></td><td>handle open/dup to process/thread; <b>strip access</b> (lsass)</td></tr>
+    <tr><td><code>CmRegisterCallbackEx</code></td><td>registry ops; can block</td></tr>
+    <tr><td>Minifilter (FltMgr)</td><td>file I/O pre/post; altitude ordering</td></tr>
+    <tr><td>WFP callout</td><td>network per process</td></tr>
+    <tr><td><b>ETW-TI</b></td><td>memory alloc/protect/write/read/map, APC, SetThreadContext (remote and local); PPL-AM consumer only</td></tr>
+    <tr><td>ETW (user providers)</td><td>.NET, PowerShell, AMSI, etc.; patchable via <code>EtwEventWrite</code> → <code>ret</code></td></tr>
+    <tr><td>Instrumentation callback</td><td>every kernel→user return; catches direct syscalls</td></tr>
+  </table>
+  <p class="mut">Memory has <b>no callback</b>; ETW-TI fills that gap.</p>
+</section>
+
+<section>
+  <h2>Arms race: 12 moves</h2>
+  <div class="chain">hooks → unhook → direct syscalls → indirect → call stacks → spoofing → stomping → sleep obf → AMSI/ETW patch → patchless → CET + HVCI</div>
+  <table class="wrap">
+    <tr><th>Move</th><th>Caught by</th></tr>
+    <tr><td>Inline hooks (EDR)</td><td><span class="mut">baseline, user-mode, removable</span></td></tr>
+    <tr><td>Unhooking</td><td>VirtualProtect on ntdll .text; modified pages</td></tr>
+    <tr><td>Direct syscalls</td><td>return addr not in ntdll/win32u; instr. callback</td></tr>
+    <tr><td>Indirect syscalls</td><td>unbacked frame above ntdll; SSN mismatch</td></tr>
+    <tr><td>Gates (Hell/Halo/Tartarus)</td><td><span class="mut">how SSNs are found, not separate</span></td></tr>
+    <tr><td>Kernel call stacks</td><td><span class="mut">defender's move; can't erase, only spoof</span></td></tr>
+    <tr><td>Stack spoofing</td><td>ret not after call; unwind vs .pdata; CET</td></tr>
+    <tr><td>Module stomping</td><td>Shared=0 on .text; disk vs memory</td></tr>
+    <tr><td>Sleep obfuscation</td><td>NtContinue chains, protect cycles, unbacked sleeping stacks</td></tr>
+    <tr><td>AMSI/ETW patch</td><td>integrity check; VirtualProtect on amsi.dll</td></tr>
+    <tr><td>Patchless (HW BP + VEH)</td><td>DR writes via SetThreadContext; VEH registration</td></tr>
+    <tr><td>BYOVD / EDR killer</td><td>driver load + blocklist; callback array integrity; telemetry silence</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>Injected-code checklist (memory scan)</h2>
+  <ul>
+    <li>Executable <code>MEM_PRIVATE</code> (or executable non-image MAPPED)</li>
+    <li><code>AllocationProtect</code> RW, now <code>Protect</code> RX (write-then-flip)</li>
+    <li>PE header (<code>MZ</code>/<code>PE</code>) in private memory</li>
+    <li>Modified image pages: <code>QueryWorkingSetEx</code> Shared=0 <span class="mut">(FP: relocs, debugger BPs)</span></li>
+    <li>Image whose file is deleted or differs from disk</li>
+    <li>DLL in VADs but not in PEB Ldr lists</li>
+    <li>Thread start or stack frame in any of the above</li>
+  </ul>
+  <p class="mut">Volatility 3: <code>malfind</code>, <code>pslist</code> vs <code>psscan</code> (DKOM), <code>ldrmodules</code>, <code>vadinfo</code>, <code>handles</code>, <code>callbacks</code>, <code>ssdt</code>.</p>
+</section>
+
+<section>
+  <h2>Kernel structures (§1)</h2>
+  <ul>
+    <li><b>EPROCESS</b> (Pcb=KPROCESS): <code>UniqueProcessId</code>, <code>ActiveProcessLinks</code> (DKOM unlinks), <code>Token</code> (EX_FAST_REF, mask low 4 bits), <code>Peb</code>, <code>VadRoot</code>, <code>ObjectTable</code>, <code>Protection</code>, <code>SignatureLevel</code>, <code>MitigationFlags</code>, <code>InheritedFromUniqueProcessId</code> (spoofable).</li>
+    <li><b>ETHREAD</b> (Tcb=KTHREAD): <code>StartAddress</code> (≈ RtlUserThreadStart), <b><code>Win32StartAddress</code></b> (check for unbacked). KTHREAD: kernel stack, TrapFrame, ApcState, Teb, PreviousMode.</li>
+    <li><b>TEB</b>: StackBase/StackLimit (spoofed frame outside = tell), LastError, TLS.</li>
+    <li><b>Trust kernel view</b> (VADs, EPROCESS, callbacks) over the user-writable PEB.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Loader and DLLs (Interviewer 3's hijacking post)</h2>
+  <p><code>LoadLibrary</code> → <code>LdrLoadDll</code> → resolve (API set, loaded, KnownDLL, search) → map (<b>image callback fires</b>) → relocs + imports → TLS + DllMain under <b>loader lock</b>.</p>
+  <p><b>Order:</b> redirection/.local, API sets, SxS, loaded, <b>KnownDLLs</b> → <b>app dir</b> → System32 → System → Windows → CWD → PATH.</p>
+  <p>KnownDLLs can't be sideloaded by name; targets: <code>version.dll</code>, <code>dbghelp.dll</code>, <code>winmm.dll</code>. Hardening: <code>SetDefaultDllDirectories</code>, <code>LOAD_LIBRARY_SEARCH_SYSTEM32 (0x800)</code>. System DLLs same base in every process (once-per-boot ASLR).</p>
+  <p class="mut">Detect sideload: signed exe in user-writable dir loading unsigned same-named DLL that normally lives in System32.</p>
+</section>
+
+<section>
+  <h2>PPL / VBS / HVCI</h2>
+  <ul>
+    <li><b>PS_PROTECTION</b> = type (PP / PPL) + signer; higher signer dominates. AV → PPL-Antimalware via <b>ELAM</b>; <code>RunAsPPL</code> → lsass PPL-Lsa.</li>
+    <li>Bypass: BYOVD flips <code>EPROCESS.Protection</code>.</li>
+    <li><b>VBS</b>: hypervisor, VTL0 normal / VTL1 secure. <b>HVCI</b> = kernel W^X enforced from VTL1. <b>Credential Guard</b> = secrets in LsaIso. <b>KDP</b> = protected kernel data.</li>
+    <li>HVCI does <b>not</b> stop data-only attacks (callback zeroing, token swap, PreviousMode flip).</li>
+  </ul>
+</section>
+
+<section>
+  <h2>IRQL and APCs</h2>
+  <table>
+    <tr><td>PASSIVE 0</td><td>normal threads, can page fault, can wait</td></tr>
+    <tr><td>APC 1</td><td>kernel APCs; normal APCs masked</td></tr>
+    <tr><td>DISPATCH 2</td><td>DPCs, scheduler off; no waits, no paged mem</td></tr>
+  </table>
+  <p>User APC runs only in <b>alertable wait</b> (<code>SleepEx</code>, <code>WaitFor*Ex</code>, <code>NtTestAlert</code>). <b>Special user APC</b> (<code>QueueUserAPC2</code>) doesn't need alertable. Early Bird uses the new thread's <code>LdrInitializeThunk</code> → <code>NtTestAlert</code>.</p>
+</section>
+
+<section>
+  <h2>Syscalls and PreviousMode</h2>
+  <ul>
+    <li>Stub: <code>4C 8B D1</code> mov r10,rcx · <code>B8 xx xx 00 00</code> mov eax,SSN · <code>0F 05</code> syscall · <code>C3</code> ret. Hooked stub starts with <code>E9</code> jmp.</li>
+    <li>SSN = index in Zw* exports sorted by address.</li>
+    <li><code>Nt*</code> from user mode: PreviousMode=User, args probed. <code>Zw*</code> from kernel sets KernelMode, no probe.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Process attributes and isolation</h2>
+  <ul>
+    <li><code>PARENT_PROCESS</code> = PPID spoof (inherits fake parent's token/handles). <code>MITIGATION_POLICY</code> = blockdlls, ACG, CIG. <code>HANDLE_LIST</code>, <code>PROTECTION_LEVEL</code>.</li>
+    <li>Handle inheritance copies handles at <b>same value</b>.</li>
+    <li>Session 0 = services · Job = limits · Server silo = container · AppContainer = lowbox token + capability SIDs.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>WinDbg one-liners</h2>
+  <table>
+    <tr><td><code>!process 0 0</code></td><td>list processes</td></tr>
+    <tr><td><code>dt nt!_EPROCESS &lt;addr&gt;</code></td><td>dump struct</td></tr>
+    <tr><td><code>!peb</code> / <code>!teb</code></td><td>user structures</td></tr>
+    <tr><td><code>!vad</code></td><td>VAD tree</td></tr>
+    <tr><td><code>!token</code> / <code>!handle</code></td><td>token, handles</td></tr>
+    <tr><td><code>dps nt!PspCreateProcessNotifyRoutine L40</code></td><td>callbacks</td></tr>
+    <tr><td><code>!drvobj &lt;drv&gt; 2</code></td><td>MajorFunction table</td></tr>
+    <tr><td><code>k</code> / <code>kv</code> · <code>u</code> · <code>lm</code></td><td>stack · disasm · modules</td></tr>
+    <tr><td><code>!analyze -v</code></td><td>crash triage</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>the EDR sensor field names</h2>
+  <p><code>process.thread.Ext.call_stack_summary</code> · <code>..._call_stack_contains_unbacked</code> · <code>..._call_stack_final_user_module.name / .hash / .code_signature</code> · <code>process.parent.*</code> vs <code>process.Ext.effective_parent.*</code> · <code>Target.process.*</code> for API events.</p>
+  <p class="mut">EQL: <code>sequence by process.entity_id [process where …] [library where …]</code>; <code>api where</code> events come from ETW-TI.</p>
+</section>
+
+</main>
+</body>
+</html>

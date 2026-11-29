@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sheet C: Protections Answers</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1d1d1f;--mut:#5b5b63;--card:#fff;--line:#e3e0d8;--acc:#b4451b;--acc2:#1f5f8b;--hl:#fff1c2;--code:#f2efe8}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15161a;--fg:#e9e7e2;--mut:#a3a1a8;--card:#1d1f24;--line:#30333a;--acc:#ff8a5c;--acc2:#7cc0f0;--hl:#4a3f12;--code:#272a31}}
+:root[data-theme="dark"]{--bg:#15161a;--fg:#e9e7e2;--mut:#a3a1a8;--card:#1d1f24;--line:#30333a;--acc:#ff8a5c;--acc2:#7cc0f0;--hl:#4a3f12;--code:#272a31}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:13.5px/1.38 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+header{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;padding:10px 16px 6px;border-bottom:2px solid var(--acc)}
+header h1{font-size:18px;margin:0}
+header .f{color:var(--mut);font-size:13px}
+header .f b{color:var(--acc)}
+main{column-width:400px;column-gap:14px;padding:10px 16px 16px}
+section{break-inside:avoid;background:var(--card);border:1px solid var(--line);border-radius:7px;padding:8px 10px;margin:0 0 12px}
+h2{font-size:14px;margin:0 0 5px;color:var(--acc2);display:flex;gap:6px}
+h2 .n{color:var(--acc);font-variant-numeric:tabular-nums}
+p{margin:3px 0}
+ul,ol{margin:3px 0;padding-left:17px}
+li{margin:1px 0}
+code{font:12px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code);padding:0 3px;border-radius:3px}
+.land{border-left:3px solid var(--acc);padding:3px 7px;margin-top:5px;background:var(--hl);border-radius:0 4px 4px 0}
+.land::before{content:"Land it: ";font-weight:700}
+table{border-collapse:collapse;width:100%;font-size:12.5px;margin:3px 0}
+td,th{border-top:1px solid var(--line);padding:2px 4px;vertical-align:top;text-align:left}
+th{color:var(--mut);font-weight:600}
+.big{font-size:14.5px}
+.mut{color:var(--mut)}
+.chain{background:var(--hl);border-radius:5px;padding:4px 7px;font-weight:600;margin:4px 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>Sheet C: what to say (protections)</h1>
+  <span class="f"><b>Arc:</b> research finding → telemetry gap → sensor enrichment / new event → behaviour rule (diagnostic) → FP tuning on telemetry → prevention → publish</span>
+</header>
+<main>
+
+<section>
+  <h2>When you blank</h2>
+  <ul class="big">
+    <li>"Let me start with the <b>primitive</b>, the one thing every variant must do, then work out which sensor sees it."</li>
+    <li>"I'd ship it in <b>diagnostic mode</b>, measure FPs on our telemetry, and only then promote to prevention."</li>
+    <li>"The per-event budget is tight, so <b>cheapest filter first</b> and cache anything expensive."</li>
+    <li>"I'd test known variants with Atomic Red Team, then the red team for creative ones."</li>
+  </ul>
+  <p class="mut">Through-lines: the sensor's job is to make the rule writer's job simple (88 → 1). Prevention needs near-zero FPs; detection can be noisier. Behaviour over tooling.</p>
+</section>
+
+<section>
+  <h2>Design-a-protection template (any technique)</h2>
+  <div class="chain">threat model → primitive → telemetry → logic → FPs → evasion → action → validation/rollout → performance</div>
+  <ol>
+    <li><b>Threat model</b>: who, why, how common.</li>
+    <li><b>Primitive</b>: the invariant every variant needs.</li>
+    <li><b>Telemetry</b>: which callback / ETW-TI / minifilter / call stack sees it.</li>
+    <li><b>Logic</b>: single event or sequence; layer weak signals.</li>
+    <li><b>FPs</b>: who does this legitimately; exclude on signer + path + behaviour detail.</li>
+    <li><b>Evasion</b>: how I'd bypass, and the second rule that catches it.</li>
+    <li><b>Action</b>: prevent / detect / harden.</li>
+    <li><b>Validation</b>: emulation, corpus FP rate, diagnostic → production.</li>
+    <li><b>Performance</b>: inline cost, state, cache.</li>
+  </ol>
+</section>
+
+<section>
+  <h2><span class="n">1</span> Life of a protection</h2>
+  <p>Research finds a technique (e.g. sideloading via masquerading). Find the <b>telemetry gap</b>: image-load fires, but no field says "system-DLL name, not MS-signed". Add a <b>sensor enrichment</b> (cached system-DLL inventory checked at load). Rule becomes one line. Ship <b>diagnostic</b>, test against telemetry corpus, tune exclusions (publisher + path + loader, narrow), verify against emulated + real attacks, <b>promote to prevention</b>, publish rule + blog.</p>
+  <div class="land">Interviewer 3's 88-lines-to-1 post is exactly this arc.</div>
+</section>
+
+<section>
+  <h2><span class="n">2</span> Protect against LSASS dumping</h2>
+  <p><b>Open with:</b> on modern Win11, LSA protection (PPL) + Credential Guard are often on by default, so often nothing to dump.</p>
+  <p><b>Primitive:</b> reading lsass memory (VM_READ handle or cross-process read).</p>
+  <table>
+    <tr><td><b>Telemetry</b></td><td>ObRegisterCallbacks (handle open, can strip VM_READ); ETW-TI READVM_REMOTE; call stack via dbghelp/dbgcore = MiniDumpWriteDump, unknown code = custom reader</td></tr>
+    <tr><td><b>Logic</b></td><td>strip access for non-allowlisted; EQL on READVM target lsass; stack rule dbghelp from rundll32 (comsvcs MiniDump)</td></tr>
+    <tr><td><b>FPs</b></td><td>security tools, debuggers, Task Manager dumps; exclude signer + path</td></tr>
+    <tr><td><b>Evasion</b></td><td>dup handle from allowlisted proc; driver → handle-dup events on lsass; driver-load rules</td></tr>
+    <tr><td><b>Action</b></td><td>prevent (strip) + detect (ETW-TI) + harden (RunAsPPL, Cred Guard)</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2><span class="n">3</span> The 88-lines-to-1 post (Interviewer 3)</h2>
+  <p><b>Campaign:</b> ClickFix → PowerShell drops <code>vb7to8.exe</code> (MS-signed) + malicious <code>mscoree.dll</code> (NativeAOT, ~231 exports, mostly forwarders to real System32 copy) → app-dir sideload → DllMain → <b>hollows Remus infostealer</b> into <code>ServiceModelReg.exe</code> (CREATE_SUSPENDED). Also ships BYOVD driver to kill EDR. <span class="mut">T1574.001, T1036, T1055.012</span></p>
+  <p><b>Old rule:</b> ~2,600 DLL names, ~10 path exclusions, 6-branch signer condition, file-age ≤ 900 s. Every new DLL = rule update; list never complete; ~2,600 compares per load.</p>
+  <p><b>New (the sensor v9.5+):</b> sensor caches System32/SysWOW64 DLL names; on load, name in inventory and <b>not MS-signed</b> → <code>dll.Ext.defense_evasions : "DLL Hijack: Masquerading"</code>. One-line rule; new DLLs need no change; analysts hunt on same field.</p>
+  <div class="land">Move complexity into the sensor. Enrich once, use everywhere.</div>
+</section>
+
+<section>
+  <h2>Bypass the enrichment, and the counter</h2>
+  <table>
+    <tr><th>Bypass</th><th>Counter</th></tr>
+    <tr><td>DLL name not in System32 (libcurl, Qt5Core, ffmpeg)</td><td>prevalence of (host exe, DLL name, path); signed exe from user-writable path; extend inventory to vendor DLLs</td></tr>
+    <tr><td>Signed (non-MS) vulnerable DLL</td><td>cert reputation / abused certs; behaviour of what the DLL does (child, RWX, hollowing)</td></tr>
+    <tr><td>Proxy load: signed legit.dll loads payload.dll</td><td>load chains; payload.dll may still match; legit.dll loading from own dir with no import dependency</td></tr>
+    <tr><td>No load event: reflective, stomping, shellcode</td><td>memory protections: unbacked exec, modified image pages, ETW-TI ALLOC/PROTECT + unbacked stacks</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2><span class="n">4</span> Prevention rule kills a game's anti-cheat</h2>
+  <ol>
+    <li><b>Revert to diagnostic</b> immediately (stop the harm).</li>
+    <li>Find the matching condition; anti-cheat overlaps malware (RWX, self-injection, kernel driver).</li>
+    <li>Exclude on <b>robust attributes</b>: signer subject + path + the behaviour detail that differs. Never process name alone.</li>
+    <li>Add it to the FP test corpus.</li>
+    <li>If behaviour is truly identical, tighten the rule on the <b>malicious invariant</b>; document the decision.</li>
+  </ol>
+</section>
+
+<section>
+  <h2><span class="n">5</span> Is a rule good? 4 dimensions</h2>
+  <table>
+    <tr><td><b>Coverage</b></td><td>all known variants: Atomic Red Team, Caldera, real samples, red team</td></tr>
+    <tr><td><b>FP rate</b></td><td>days/weeks of benign production telemetry; matches per host-day</td></tr>
+    <tr><td><b>Evasion resistance</b></td><td>red-teamer bypasses; does a second rule catch it?</td></tr>
+    <tr><td><b>Performance</b></td><td>eval time per event, state size, worst-case memory per endpoint</td></tr>
+  </table>
+  <p>Goal: high recall, near-zero FPs for prevention, fast eval. Track MTTD before/after.</p>
+</section>
+
+<section>
+  <h2><span class="n">6</span> User-mode hooks vs kernel telemetry</h2>
+  <p><b>Kernel as backbone</b> (callbacks, ETW-TI): tamper-resistant short of BYOVD, can't be unhooked; kernel stacks can't be erased, only spoofed (which leaves artifacts). <b>Hooks</b>: richer, synchronous argument detail, but live in attacker memory.</p>
+  <div class="land">Correlate both. When the kernel sees a syscall the hook never saw, that disagreement is itself a detection.</div>
+</section>
+
+<section>
+  <h2>Interviewer 4 (security software engineer): implementation</h2>
+  <ul>
+    <li><b>Build the enrichment:</b> hash set of System32/SysWOW64 base names at startup (~5k names, ~150 KB). Refresh on Windows Update (USN journal / change notification). On image load: name lookup → signature cache (key: file ID + change marker) → set field.</li>
+    <li><b>Budget:</b> callback is inline. Fast path name-not-in-set → exit (~1 µs). Cached MS signature → exit. Slow path uncached verify (100s µs–ms), rare, amortised by cache. Hand heavy work to a worker thread.</li>
+    <li><b>Testing:</b> unit tests on logic; test fleet with known-good/bad loads; scale test (many short-lived processes); FP sweep on production telemetry.</li>
+    <li><b>Endpoint vs backend enrichment:</b> endpoint = low latency, works offline, can <b>block</b>; backend = more compute, easier updates, but delayed and can't prevent. Prevention → endpoint.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Interviewer 3 (detection engineering): rule craft</h2>
+  <ul>
+    <li><b>Next enrichments:</b> image modified after section creation (herpaderping), image delete-pending at creation (ghosting), signed binary from unusual install path, unbacked stack origin (exists).</li>
+    <li><b>Single vs sequence:</b> single when the signal stands alone (masquerading load). Sequence for temporal correlation (Office → script host → network in 30 s). Sequences cost state: <code>maxspan</code>, <code>until</code>.</li>
+    <li><b>Philosophy:</b> behaviour primitives not tooling; layer weak signals; exclude on the same robust attributes; know blind spots, have the second rule.</li>
+    <li><b>Publishing:</b> robust behaviour rules survive being public; pushes attackers to costlier techniques.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Show you're current</h2>
+  <ul>
+    <li>Post July-2024 CrowdStrike: Microsoft pushing security out of the kernel, Rust in the Windows kernel, VBS enclaves. Changes where sensor logic lives.</li>
+    <li>HVCI + driver blocklist default on Win11: BYOVD harder; data-only attacks (callback zeroing) remain, so watch for telemetry going quiet.</li>
+    <li>Call stacks are the front line; CET shadow stacks break return-address spoofing.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Ask them (pick 2)</h2>
+  <ul>
+    <li><b>Interviewer 3:</b> What enrichments are next, and how do you decide sensor vs rule?</li>
+    <li><b>Interviewer 4:</b> How do you perf-test an enrichment before it ships; what's "fast enough"?</li>
+    <li>Hardest technique class for the prevention engine right now?</li>
+    <li>How does a Security Labs finding become a rule, and who writes it?</li>
+    <li>How do you handle a rule that's great in testing but noisy in production?</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

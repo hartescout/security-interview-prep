@@ -1,0 +1,165 @@
+#separator:tab
+#html:true
+#tags column:3
+What does EPROCESS embed as its first member, and ETHREAD?	KPROCESS (<code>Pcb</code>) and KTHREAD (<code>Tcb</code>).	01_windows_internals processes_and_threads
+Which EPROCESS field does DKOM unlink to hide a process?	<code>ActiveProcessLinks</code>. Pool-tag scanning (psscan) still finds the process.	01_windows_internals processes_and_threads
+How do you read EPROCESS.Token correctly?	It's an <code>EX_FAST_REF</code>: mask off the low 4 bits to get the pointer.	01_windows_internals processes_and_threads
+Which thread start address should you check for an unbacked start?	<code>Win32StartAddress</code> (what tools display). <code>StartAddress</code> is usually <code>ntdll!RtlUserThreadStart</code>.	01_windows_internals processes_and_threads
+How do you reach the TEB and PEB on x64?	<code>gs:[0x30]</code> is the TEB self pointer; <code>gs:[0x60]</code> is the PEB. On x86: <code>fs:[0x18]</code> and <code>fs:[0x30]</code>.	01_windows_internals processes_and_threads
+x64 PEB offsets: BeingDebugged, ImageBaseAddress, Ldr, ProcessParameters, ProcessHeap, ApiSetMap, NtGlobalFlag	+0x2, +0x10, +0x18, +0x20, +0x30, +0x68, +0xBC.	01_windows_internals processes_and_threads
+Name the three PEB loader lists.	<code>InLoadOrderModuleList</code>, <code>InMemoryOrderModuleList</code>, <code>InInitializationOrderModuleList</code>.	01_windows_internals processes_and_threads
+Why trust VADs over the PEB module lists?	The PEB is user-writable (modules can be unlinked, command line rewritten). VADs are kernel-owned.	01_windows_internals processes_and_threads
+Which LDR_DATA_TABLE_ENTRY fields matter?	<code>DllBase</code>, <code>EntryPoint</code>, <code>SizeOfImage</code>, <code>FullDllName</code>, <code>BaseDllName</code>.	01_windows_internals processes_and_threads
+Which API chain does CreateProcessW end in?	<code>CreateProcessInternalW</code> (kernelbase) then <code>NtCreateUserProcess</code>.	01_windows_internals processes_and_threads
+When do process-notify callbacks fire?	When the initial thread is inserted, not when the file is opened. That gap is abused by doppelgänging, herpaderping and ghosting.	01_windows_internals processes_and_threads
+Where does the initial thread start and what runs first?	<code>ntdll!RtlUserThreadStart</code>; before it, <code>LdrInitializeThunk</code> runs loader init, imports, TLS callbacks and DllMain. Then <code>BaseThreadInitThunk</code> calls the entry point.	01_windows_internals processes_and_threads
+Why does Early Bird APC injection work?	An APC queued to a suspended new thread runs in <code>LdrInitializeThunk</code>, before the entry point and before some EDR user-mode hooks are in place.	01_windows_internals processes_and_threads
+Which attribute does PPID spoofing use?	<code>PROC_THREAD_ATTRIBUTE_PARENT_PROCESS</code> (via STARTUPINFOEX + UpdateProcThreadAttribute). The kernel callback still shows the real creating process.	01_windows_internals processes_and_threads
+What happens with <code>bInheritHandles=TRUE</code>?	Every inheritable handle is copied into the child at the same handle value (handle-leak abuse).	01_windows_internals processes_and_threads
+What are server silos and AppContainers?	Silos: job objects with their own object namespace and registry view (containers). AppContainer: lowbox token with capability SIDs (UWP, browser sandboxes).	01_windows_internals processes_and_threads
+Name the DLL search order (SafeDllSearchMode on).	Redirection/API sets/SxS/loaded modules/KnownDLLs, then application dir, System32, System, Windows, current dir, PATH.	01_windows_internals image_loader
+Why can't KnownDLLs be sideloaded by name?	They are pre-mapped section objects in <code>\KnownDlls</code>, always loaded from System32.	01_windows_internals image_loader
+Which DLL names do hijackers target?	Non-KnownDLLs such as <code>version.dll</code>, <code>dbghelp.dll</code>, <code>winmm.dll</code>, <code>mscoree.dll</code>.	01_windows_internals image_loader
+How do you harden DLL loading?	<code>SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32)</code>, <code>LoadLibraryEx</code> with <code>LOAD_LIBRARY_SEARCH_SYSTEM32 (0x800)</code>, or fully qualified paths.	01_windows_internals image_loader
+What are API sets?	Virtual names (<code>api-ms-win-*</code>, <code>ext-ms-*</code>) resolved through the schema in <code>PEB.ApiSetMap</code> to real host DLLs (kernelbase, ucrtbase).	01_windows_internals image_loader
+Why create a thread from DllMain?	DllMain runs under the loader lock. Payload threads run after the lock is released.	01_windows_internals image_loader
+Why can injected code use local API addresses in a remote process?	System DLLs are relocated once per boot, so ntdll/kernel32 share the same base in every process.	01_windows_internals image_loader
+When is the image-load callback raised?	At section map time, before any of the DLL's code runs.	01_windows_internals image_loader
+What is the VirtualAlloc allocation granularity?	64 KB (page size is 4 KB).	01_windows_internals memory
+Reserved vs committed memory?	Reserve claims address space only. Commit is charged against the commit limit; physical pages arrive on first touch (demand-zero).	01_windows_internals memory
+Name the memory types and values.	<code>MEM_IMAGE 0x1000000</code> (image section), <code>MEM_MAPPED 0x40000</code> (data section), <code>MEM_PRIVATE 0x20000</code> (VirtualAlloc, heaps, stacks).	01_windows_internals memory
+What fingerprint do AllocationProtect and Protect give?	Private memory with AllocationProtect=RW but Protect=RX means "write then flip to executable" (loader pattern).	01_windows_internals memory
+What is unbacked code?	Executable <code>MEM_PRIVATE</code>, or executable <code>MEM_MAPPED</code> that isn't an image. JITs cause legitimate false positives.	01_windows_internals memory
+Name the 4-level page walk.	CR3 → PML4 → PDPT → PD → PT → 4 KB page (9+9+9+9+12 bits). LA57 adds a 5th level.	01_windows_internals memory
+Which PTE bits matter?	0 Valid, 1 Write, 2 User/Supervisor, 5 Accessed, 6 Dirty, 7 Large page (PDE), 63 NX.	01_windows_internals memory
+What is a prototype PTE?	A shared PTE for section pages, used by every process mapping that page.	01_windows_internals memory
+What does KVA Shadow do?	Meltdown mitigation: user mode gets a separate CR3 that maps only a minimal kernel transition stub.	01_windows_internals memory
+What is the standby list?	Pages still in RAM but unowned; most "cached" memory. Soft faults reclaim from it.	01_windows_internals memory
+Name the page-fault types.	Demand-zero, soft (transition), hard (I/O), copy-on-write, guard page, access violation.	01_windows_internals memory
+What does PAGE_GUARD (0x100) do?	Raises <code>STATUS_GUARD_PAGE_VIOLATION</code> once on first touch. Used for stack growth, anti-debug, access tracing.	01_windows_internals memory
+What is a VAD and where is it rooted?	An AVL-tree node per allocation/mapping, rooted at <code>EPROCESS.VadRoot</code>. Records type, initial protection, and (for mapped) the backing file via Subsection → ControlArea → FileObject.	01_windows_internals memory
+Section object structure?	Section → Segment → Control Area → Prototype PTEs. SEC_IMAGE parses a PE and maps each PE section with its own protection.	01_windows_internals memory
+Why can NtMapViewOfSection inject without WriteProcessMemory?	A section can be mapped into any process you hold a handle to, so writes through one view show up in the other.	01_windows_internals memory
+How do you detect a modified image page?	<code>QueryWorkingSetEx</code>: an executable image page with <code>Shared=0</code> was written to (hook, unhook, AMSI/ETW patch, stomping). Caveat: relocation and breakpoints also cause private pages.	01_windows_internals memory
+Which pool is default since Windows 8, and why?	<code>NonPagedPoolNx</code> (non-executable). <code>ExAllocatePool2</code> (2004+) also zeroes memory.	01_windows_internals memory
+Why do pool tags matter?	4-char tags (<code>Proc</code>, <code>Thre</code>, <code>File</code>) enable pool-scan forensics (psscan finds unlinked EPROCESS).	01_windows_internals memory
+How big is a user stack and kernel stack by default?	User: 1 MB reserve with a guard page. Kernel: about 24 KB on x64.	01_windows_internals memory
+Why do frames in unbacked code break stack walks?	The x64 unwinder needs <code>.pdata</code> unwind info; shellcode has none.	01_windows_internals memory
+What does CFG check?	Indirect calls against a bitmap of valid targets (<code>LdrpValidateUserCallTarget</code>).	01_windows_internals mitigations
+What does CET shadow stack break?	ROP and return-address spoofing: <code>ret</code> must match the CPU-kept shadow copy. Opt-in per binary (<code>/CETCOMPAT</code>).	01_windows_internals mitigations
+ACG vs CIG?	ACG: no new executable memory or W→X flips (blocks shellcode loaders). CIG: only Microsoft/Store-signed images load (blocks injection and sideloading; same as "blockdlls").	01_windows_internals mitigations
+What do DEP and ASLR force an attacker to do?	DEP: need RX memory (VirtualProtect/ROP/JIT). ASLR: need an information leak.	01_windows_internals mitigations
+Show the x64 ntdll syscall stub.	<code>mov r10, rcx; mov eax, SSN; test byte ptr [7FFE0308h],1; jne int2e; syscall; ret</code>.	01_windows_internals system_calls
+Why can SSNs be recovered at runtime?	SSNs follow the sorted order of Zw* export addresses (Hell's/Halo's Gate, FreshyCalls), or can be read from neighbouring stubs.	01_windows_internals system_calls
+Why is SSDT hooking dead on x64?	PatchGuard. EDRs moved to callbacks, ETW, minifilters and ntdll inline hooks.	01_windows_internals system_calls
+How is a direct syscall detected?	The syscall's return address is not inside ntdll/win32u (visible in the trap frame, ETW call stacks, instrumentation callbacks).	01_windows_internals system_calls
+Why do indirect syscalls still leak?	The frame above the ntdll <code>syscall</code> is unbacked or doesn't match the SSN (e.g. NtClose on the stack, eax says NtAllocateVirtualMemory).	01_windows_internals system_calls
+What is PreviousMode abuse?	Flip <code>KTHREAD.PreviousMode</code> to KernelMode with a write primitive so Nt* calls skip pointer probing and can write kernel memory.	01_windows_internals system_calls
+What is the instrumentation callback?	<code>NtSetInformationProcess(ProcessInstrumentationCallback)</code> runs a user callback on every kernel→user return. Catches direct syscalls; also abused as a stealth primitive.	01_windows_internals system_calls
+Where is KUSER_SHARED_DATA?	<code>0x7FFE0000</code> (user, read-only) and <code>0xFFFFF78000000000</code> (kernel).	01_windows_internals system_calls
+When is access checked for a handle?	At open time. The handle stores the granted mask, so DuplicateHandle'd handles inherit it (LSASS dump trick).	01_windows_internals objects_and_handles
+Key process access masks?	VM_READ 0x10, VM_WRITE 0x20, VM_OPERATION 0x8, CREATE_THREAD 0x2, DUP_HANDLE 0x40, QUERY_LIMITED 0x1000, ALL_ACCESS 0x1FFFFF.	01_windows_internals objects_and_handles
+What does ObRegisterCallbacks do for EDR?	Pre/post callbacks on process/thread/desktop handle create/duplicate; strips access bits (e.g. VM_READ to lsass). Needs <code>/INTEGRITYCHECK</code>.	01_windows_internals objects_and_handles
+How do you enumerate every handle on the system?	<code>NtQuerySystemInformation(SystemExtendedHandleInformation, 0x40)</code>.	01_windows_internals objects_and_handles
+Name object-namespace locations.	<code>\Device</code>, <code>\Driver</code>, <code>\KnownDlls</code>, <code>\BaseNamedObjects</code>, <code>\Sessions\N\...</code>, <code>\GLOBAL??</code>, <code>\RPC Control</code>, <code>\REGISTRY</code>.	01_windows_internals objects_and_handles
+Which named objects are common IOCs?	Mutexes (<code>Global\...</code>), events, named pipes (Cobalt Strike default pipe names). Sysmon 17/18 cover pipes.	01_windows_internals objects_and_handles
+Integrity levels and values?	Untrusted, Low 0x1000, Medium 0x2000, High 0x3000, System 0x4000, Protected.	01_windows_internals security_model
+Which privileges lead to SYSTEM or bypass ACLs?	<code>SeImpersonatePrivilege</code> (Potato family), <code>SeDebugPrivilege</code>, <code>SeBackupPrivilege</code>/<code>SeRestorePrivilege</code> (ignore DACL), <code>SeLoadDriverPrivilege</code>, <code>SeTcbPrivilege</code>.	01_windows_internals security_model
+Token theft call chain?	<code>OpenProcessToken</code> → <code>DuplicateTokenEx</code> → <code>CreateProcessWithTokenW</code> / <code>ImpersonateLoggedOnUser</code>.	01_windows_internals security_model
+PPL signer order?	Authenticode, CodeGen, Antimalware, Lsa, Windows, WinTcb, WinSystem. A process opens a protected one with full rights only if its level dominates.	01_windows_internals security_model
+How does an AV become PPL-Antimalware?	An ELAM driver whose resource lists the service's cert hashes, then the service starts as <code>SERVICE_LAUNCH_PROTECTED_ANTIMALWARE_LIGHT</code>. This also unlocks ETW-TI.	01_windows_internals security_model
+Which technologies does VBS provide?	Credential Guard (secrets in <code>LsaIso.exe</code>), HVCI (kernel W^X), KDP (read-only data), all enforced from VTL1.	01_windows_internals security_model
+What does PatchGuard do on failure?	Bugchecks with 0x109 CRITICAL_STRUCTURE_CORRUPTION.	01_windows_internals security_model
+Classic DSE bypass and its mitigations?	BYOVD write to <code>g_CiOptions</code>; now KDP-protected, plus the Microsoft vulnerable-driver blocklist and HVCI.	01_windows_internals security_model
+Why does COM hijacking work from HKCU?	HKCR is a merged view where <code>HKCU\Software\Classes</code> overrides <code>HKLM\Software\Classes</code>.	01_windows_internals registry
+Why doesn't CurrentControlSet exist in an offline SYSTEM hive?	It's a symlink built at runtime. Read <code>SYSTEM\Select\Current</code> for the live ControlSet.	01_windows_internals registry
+What do cell sizes mean in the regf format?	Negative = allocated, positive = free. Deleted keys/values linger in free cells until overwritten.	01_windows_internals registry
+Which cell types make up a hive?	<code>nk</code> key node, <code>vk</code> value, <code>sk</code> security descriptor, <code>lf/lh/li/ri</code> subkey lists, <code>db</code> big data.	01_windows_internals registry
+Do registry values have timestamps?	No, only keys (<code>LastWriteTime</code>), and those can be timestomped with <code>NtSetInformationKey(KeyWriteTimeInformation)</code>.	01_windows_internals registry
+Why must forensic tools replay <code>.LOG1/.LOG2</code>?	They hold dirty data not yet flushed to the primary hive file.	01_windows_internals registry
+Where does a hive sit in memory (Win10 1803+)?	Mapped into the minimal <code>Registry</code> process; Configuration Manager caches Key Control Blocks (KCBs).	01_windows_internals registry
+How can a registry key be hidden from regedit?	Embedded NULs in names via native APIs (counted UNICODE_STRING); volatile keys; deny ACLs.	01_windows_internals registry
+Native bulk hive operations and privileges?	<code>NtSaveKey</code> (SeBackup), <code>NtLoadKey</code>/<code>NtRestoreKey</code> (SeRestore+SeBackup), <code>NtReplaceKey</code> (swap hive at next boot).	01_windows_internals registry
+How does Tarrask hide a scheduled task?	Deletes the <code>SD</code> value under <code>...\Schedule\TaskCache\Tree\&lt;task&gt;</code>. The task still runs but schtasks/UI don't list it.	01_windows_internals registry
+Which value forces cleartext creds into lsass?	<code>HKLM\SYSTEM\CCS\Control\SecurityProviders\WDigest\UseLogonCredential = 1</code>.	01_windows_internals registry
+Which key value disables LSA protection?	<code>HKLM\SYSTEM\CCS\Control\Lsa\RunAsPPL = 0</code> (reboot needed).	01_windows_internals registry
+How is the SAM boot key assembled?	From the class names of <code>JD</code>, <code>Skew1</code>, <code>GBG</code>, <code>Data</code> under <code>SYSTEM\CCS\Control\Lsa</code>.	01_windows_internals registry
+Which hive holds LSA secrets and cached domain creds?	<code>SECURITY</code> (<code>Policy\Secrets</code>, <code>Cache</code> = DCC2).	01_windows_internals registry
+Run key locations (HKCU/HKLM)?	<code>...\Windows\CurrentVersion\Run</code>, <code>RunOnce</code>, <code>RunOnceEx</code>, plus <code>Policies\Explorer\Run</code>.	01_windows_internals registry
+Winlogon persistence values?	<code>Userinit</code> and <code>Shell</code> under <code>...\Windows NT\CurrentVersion\Winlogon</code>.	01_windows_internals registry
+IFEO persistence values?	<code>Image File Execution Options\&lt;exe&gt;\Debugger</code>; also <code>GlobalFlag=0x200</code> + <code>SilentProcessExit\&lt;exe&gt;\MonitorProcess</code>.	01_windows_internals registry
+Where is a svchost service DLL set?	<code>Services\&lt;svc&gt;\Parameters\ServiceDll</code>.	01_windows_internals registry
+Which COM persistence paths?	<code>HKCU\Software\Classes\CLSID\{GUID}\InprocServer32</code> or <code>LocalServer32</code>.	01_windows_internals registry
+Which key enables .NET profiler hijack?	<code>COR_ENABLE_PROFILING</code> / <code>COR_PROFILER</code> in <code>HKCU\Environment</code>.	01_windows_internals registry
+UAC bypass via registry?	e.g. <code>ms-settings\shell\open\command</code> hijack for fodhelper.	01_windows_internals registry
+Which hive stores ShellBags and per-user COM?	<code>UsrClass.dat</code> (<code>HKU\&lt;SID&gt;_Classes</code>).	01_windows_internals registry
+ShimCache vs Amcache?	ShimCache (<code>AppCompatCache</code>): executables seen, path+mtime, written at shutdown. Amcache: execution/install records with SHA-1.	01_windows_internals registry
+UserAssist encoding?	Value names are ROT13; counts GUI program launches.	01_windows_internals registry
+Registry kernel callback and blocking?	<code>CmRegisterCallbackEx</code> pre/post classes (e.g. <code>RegNtPreSetValueKey</code>, <code>PreLoadKey</code>, <code>PreRestoreKey</code>) can block or modify; registered at an altitude.	01_windows_internals registry
+Which Sysmon events cover the registry?	12 (create/delete), 13 (value set), 14 (rename).	01_windows_internals registry
+What are the WOW64 registry flags?	<code>KEY_WOW64_64KEY 0x100</code>, <code>KEY_WOW64_32KEY 0x200</code>. Hunts must check both views.	01_windows_internals registry
+Which ETW provider covers registry?	Microsoft-Windows-Kernel-Registry.	01_windows_internals registry
+How do you spot timestomping in NTFS?	<code>$STANDARD_INFORMATION</code> times are user-settable; <code>$FILE_NAME</code> times are kernel-only. SI earlier than FN, or zero sub-second precision, is suspicious.	01_windows_internals ntfs
+What is MOTW and how is it bypassed?	<code>Zone.Identifier</code> ADS (<code>ZoneId=3</code> = Internet). Containers (ISO/VHD, some archivers) that don't propagate it bypass SmartScreen/Office checks.	01_windows_internals ntfs
+What does the USN journal give you?	A log of creates, renames, deletes (<code>$Extend\$UsnJrnl:$J</code>). Cleared with <code>fsutil usn deletejournal</code>.	01_windows_internals ntfs
+Why do reparse points and oplocks matter for LPEs?	Reparse points redirect privileged file ops; oplocks pause the privileged process to win TOCTOU races.	01_windows_internals ntfs
+What is the delete-pending state used for?	A file opened with DELETE disposition can still be written and mapped. Process ghosting builds on it.	01_windows_internals ntfs
+Why do attackers read shadow copies?	To copy locked hives and <code>NTDS.dit</code>. Ransomware deletes them (<code>vssadmin delete shadows</code>).	01_windows_internals ntfs
+Service <code>Start</code> values?	0 boot, 1 system, 2 auto, 3 demand, 4 disabled.	01_windows_internals services
+Service <code>Type</code> values?	0x1 kernel driver, 0x2 FS driver, 0x10 own process, 0x20 shared process.	01_windows_internals services
+Service creation events?	System 7045 and Security 4697.	01_windows_internals services
+How does BYOVD load a driver?	<code>sc create type= kernel</code> + <code>sc start</code>, or <code>NtLoadDriver</code> (needs SeLoadDriverPrivilege).	01_windows_internals services
+IRQL ladder?	PASSIVE 0, APC 1, DISPATCH 2 (no page faults, no waiting), DIRQL, HIGH.	01_windows_internals irql_dpc_apc
+Bugchecks for paged memory at DISPATCH?	0xA IRQL_NOT_LESS_OR_EQUAL and 0xD1 DRIVER_IRQL_NOT_LESS_OR_EQUAL.	01_windows_internals irql_dpc_apc
+When do user APCs run?	Only in an alertable wait (<code>SleepEx</code>, <code>WaitForSingleObjectEx</code> alertable, <code>NtTestAlert</code>). Special user APCs (RS5+) run without one.	01_windows_internals irql_dpc_apc
+What does ETW-TI log for APC injection?	<code>QUEUEUSERAPC_REMOTE</code>.	01_windows_internals irql_dpc_apc
+Which callback lets you block process creation?	<code>PsSetCreateProcessNotifyRoutineEx</code>: set <code>CreateInfo-&gt;CreationStatus</code>.	01_windows_internals kernel_callbacks
+How do thread-create callbacks reveal remote threads?	Creator PID ≠ owner PID.	01_windows_internals kernel_callbacks
+Where is the process-notify array and how do BYOVD EDR killers abuse it?	<code>PspCreateProcessNotifyRoutine</code> (up to 64 EX_FAST_REF entries). Killers zero entries; defenders integrity-check or alert on silence.	01_windows_internals kernel_callbacks
+What are minifilters used for?	IRP_MJ_CREATE/WRITE/SET_INFORMATION telemetry, ransomware protection. AV altitudes are 320000–329999.	01_windows_internals kernel_callbacks
+What is ETW-TI and who may consume it?	Kernel-emitted Microsoft-Windows-Threat-Intelligence (alloc/protect/map/APC/context/read/write/suspend). Consumers must be PPL-Antimalware or higher.	01_windows_internals etw
+Why can't user-mode ETW patching blind kernel ETW?	<code>EtwEventWrite</code> patches only affect in-process providers (e.g. DotNETRuntime). Kernel providers emit from the kernel.	01_windows_internals etw
+What are ETW sessions' filters?	Per-provider keyword bitmask and level. Autologgers start at boot (<code>Control\WMI\Autologger</code>).	01_windows_internals etw
+Data directory indices 0,1,2,3,4,5,6,9,10,12,13,14	Export, Import, Resource, Exception, Security (file offset), BaseReloc, Debug, TLS, LoadConfig, IAT, DelayImport, CLR.	01_windows_internals pe_format
+RVA to file offset?	<code>off = rva - section.VirtualAddress + section.PointerToRawData</code>.	01_windows_internals pe_format
+How do you spot an export forwarder?	The export RVA points inside the export directory and is a string like <code>NTDLL.RtlAllocateHeap</code>.	01_windows_internals pe_format
+OriginalFirstThunk vs FirstThunk?	INT/ILT (names/ordinals) vs IAT (overwritten with resolved addresses).	01_windows_internals pe_format
+What is imphash?	MD5 of the normalised import list; used for clustering.	01_windows_internals pe_format
+What do TLS callbacks do?	Run before the entry point (anti-debug, early code).	01_windows_internals pe_format
+What is .pdata?	<code>RUNTIME_FUNCTION</code> + <code>UNWIND_INFO</code> for x64 stack unwinding.	01_windows_internals pe_format
+What is the Rich header?	Undocumented linker/compiler metadata between DOS stub and PE header; useful for clustering.	01_windows_internals pe_format
+What does Authenticode not cover?	The checksum, the security directory entry and the certificate table (appended data in the cert table historically didn't break signatures).	01_windows_internals pe_format
+Indicators of packing?	Entropy above 7, tiny imports, odd section names (UPX0), RawSize 0 with large VirtualSize, entry point in the last section.	01_windows_internals pe_format
+Basic driver skeleton?	<code>DriverEntry</code> sets <code>MajorFunction[]</code>, <code>DriverUnload</code>, then <code>IoCreateDevice</code> + <code>IoCreateSymbolicLink</code>.	01_windows_internals drivers
+Which IOCTL method is the classic bug source?	<code>METHOD_NEITHER</code> (raw user pointers; missing ProbeForRead / try-except).	01_windows_internals drivers
+Missing <code>FILE_DEVICE_SECURE_OPEN</code> means?	The device ACL may not apply to <code>\Device\Foo\anything</code> (classic bug).	01_windows_internals drivers
+BYOVD triage steps?	Find DriverEntry → IRP_MJ_DEVICE_CONTROL → IOCTL switch → look for arbitrary R/W (MmMapIoSpace, PhysicalMemory, MSR writes, ZwTerminateProcess) → check device ACL.	01_windows_internals drivers
+How are new kernel drivers signed since Win10 1607?	Microsoft attestation signing. Old cross-signed drivers still load, so old vulnerable drivers remain useful.	01_windows_internals drivers
+psscan vs pslist?	A process in psscan but not pslist was DKOM-unlinked (or exited).	01_windows_internals memory_forensics
+What does malfind look for?	Private executable VADs (especially RWX) starting with MZ or code.	01_windows_internals memory_forensics
+What does ldrmodules detect?	DLLs present in VADs but missing from the PEB loader lists (unlinked/hidden), or the reverse.	01_windows_internals memory_forensics
+Which plugins give callbacks/SSDT?	<code>windows.callbacks</code>, <code>windows.ssdt</code>.	01_windows_internals memory_forensics
+Seven injected-code checks?	Exec private/mapped non-image; AllocationProtect ≠ Protect or RWX; PE header in private memory; modified image pages; image from deleted/transacted/different file; VAD vs PEB mismatch; threads/stacks in those regions.	01_windows_internals memory_forensics
+Find an EPROCESS and switch context?	<code>!process 0 0 lsass.exe</code>, then <code>.process /i /p &lt;eproc&gt;; g</code>.	01_windows_internals windbg
+Page-table and physical page commands?	<code>!pte &lt;va&gt;</code>, <code>!pfn &lt;pfn&gt;</code>.	01_windows_internals windbg
+Registry in the kernel debugger?	<code>!reg querykey</code>, <code>!reg hivelist</code>, <code>!reg kcb</code>.	01_windows_internals windbg
+Pool commands?	<code>!poolused</code>, <code>!pool &lt;addr&gt;</code>.	01_windows_internals windbg
+Dump the process-notify array?	<code>dps nt!PspCreateProcessNotifyRoutine L40</code> (mask the low 4 bits of each entry).	01_windows_internals windbg
+What does attaching a debugger set in the target?	A DebugObject in <code>EPROCESS.DebugPort</code>; the debugger waits via <code>DbgUiWaitStateChange</code> → <code>NtWaitForDebugEvent</code>.	01_windows_internals debugger_internals
+Which thread appears right after attaching, and why?	<code>DbgUiRemoteBreakin</code> — the injected remote thread that runs <code>DebugBreak</code> in the target.	01_windows_internals debugger_internals
+Why do BeingDebugged and the NtGlobalFlag heap flags get set under a debugger?	The DebugObject sets BeingDebugged (classes 7 / 0x1E / 0x1F); the loader sets the <code>FLG_HEAP_*</code> flags (<code>&amp; 0x70</code>) at init, changing CRT heap behaviour.	01_windows_internals debugger_internals
+Software vs hardware breakpoints?	Software: <code>0xCC</code> (int 3) replaces an opcode, restored to single-step. Hardware: DR0–DR3 addresses, DR7 enables/conditions, DR6 status — up to 4, invisible to memory scans.	01_windows_internals debugger_internals
+Why does the patchless AMSI bypass use a hardware breakpoint + VEH?	HW breakpoints can't be found by memory scan, and a VEH runs before SEH (and before the function body), so the handler fakes the result and skips AmsiScanBuffer.	01_windows_internals debugger_internals
+What is the single-step flag?	<code>EFLAGS.TF</code> (bit 8) → <code>STATUS_SINGLE_STEP</code> after one instruction.	01_windows_internals debugger_internals
+First-chance vs second-chance exceptions?	<code>KiDispatchException</code> offers to the debugger first; unhandled → SEH/VEH → second chance → terminate. WinDbg <code>sxe</code>/<code>sxd</code>/<code>gn</code>.	01_windows_internals debugger_internals
+VEH vs SEH order and scope?	VEH (<code>AddVectoredExceptionHandler</code>) runs first and is process-global; SEH is per stack frame and runs after.	01_windows_internals debugger_internals
+How is the kernel debugged, and what is disabled while attached?	WinDbg over KDNET (network) / KDCOM (serial); PatchGuard is disabled while the kernel debugger is attached.	01_windows_internals debugger_internals
+WFP architecture in one line?	A kernel filter engine; callout drivers register callouts + filters on layers; each filter has conditions + an action.	01_windows_internals wfp_minifilters_alpc
+Which WFP layers carry process context, and why does it matter?	The ALE layers (ALE_AUTH_CONNECT / ALE_AUTH_RECV_ACCEPT); they expose process/credential context, enabling per-process attribution of connections.	01_windows_internals wfp_minifilters_alpc
+How does an EDRSilencer-style attack blind an EDR?	It adds a WFP filter (FwpmEngineOpen + FwpmFilterAdd) matching the EDR process that blocks its outbound traffic.	01_windows_internals wfp_minifilters_alpc
+Minifilter stack and altitude?	FltMgr sits between the I/O manager and the filesystem; a minifilter registers with FltRegisterFilter + an altitude. AV altitudes are 320000–329999.	01_windows_internals wfp_minifilters_alpc
+Pre-op vs post-op minifilter callbacks?	Pre-op can block/modify/pend; post-op observes the result. Ransomware protection scores entropy/header/rename behaviour across these.	01_windows_internals wfp_minifilters_alpc
+Do "direct" NtCreateFile calls skip a minifilter?	No — the same IRP stack is built. Only a filter lower in the stack sees below it, so malware usually targets the filter's own files/keys.	01_windows_internals wfp_minifilters_alpc
+What is ALPC and who uses it?	Fast local IPC over kernel port objects (sections for zero-copy). lsass, csrss, winlogon, SMSS, and RPC-over-ALPC.	01_windows_internals wfp_minifilters_alpc
+Why is ALPC security-relevant?	It's the local transport to reach lsass/winlogon, and its telemetry is sparse vs named pipes — an attractive evasion path.	01_windows_internals wfp_minifilters_alpc
+Which ALPC APIs / namespace to recognise?	<code>NtAlpcConnectPort</code>, <code>NtAlpcSendWaitReceivePort</code>; the <code>\RPC Control</code> namespace.	01_windows_internals wfp_minifilters_alpc
